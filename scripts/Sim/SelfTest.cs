@@ -865,11 +865,12 @@ public static class SelfTest
                 foreach (var (item, _) in Defs.Milestones[t].Need)
                     Check(avail.Contains(item), $"milestone {t + 1} needs {item}, which can't be made yet");
         }
-        // Every item can be made in the end, and is sold (has a price) or, for fluids, used by a recipe or a generator.
+        // Every item can be made in the end and has a price; fluids are also used by a recipe or a generator.
         foreach (var (id, d) in Defs.Items)
         {
             Check(avail.Contains(id), $"{id} can never be made");
-            Check(d.Fluid ? Defs.GasKJ.ContainsKey(id) || Defs.Recipes.Any(r => r.In.Any(x => x.Item == id)) : d.Price > 0, $"{id} is neither sold nor used");
+            Check(d.Price > 0, $"{id} has no price");
+            Check(!d.Fluid || Defs.GasKJ.ContainsKey(id) || Defs.Recipes.Any(r => r.In.Any(x => x.Item == id)), $"{id} is never used");
         }
         // Every building a milestone unlocks needs screws, nails or rods, or an item made from them. Not the assembler: parts are made in it.
         bool Parts(string item) => Defs.GroupOf(item) == "Metal parts" || Defs.RecipeById(item) is { } r && r.In.Any(x => Defs.GroupOf(x.Item) == "Metal parts");
