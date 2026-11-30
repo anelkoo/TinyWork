@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- The game download no longer includes developer analysis files it never used.
+
 ## v0.1.6 Beta (2026-11-30)
 
 - Store and sell fluids (#19): the Hub (Sell tab) and every Outpost (click it) have a new switch, "Accept fluids from pipes". It starts off, so your pipes keep their fluid until you turn it on. Switched on, pipes touching the building empty into storage.
