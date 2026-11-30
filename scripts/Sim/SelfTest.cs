@@ -28,6 +28,8 @@ public static class SelfTest
         Test("speed upgrade makes miners faster", SpeedUpgrade);
         Test("touching miners share their outputs", MinerGroups);
         Test("an outpost delivers into the same storage as the Hub", OutpostDelivers);
+        Test("a Hub or Outpost empties pipes into storage only when switched on, and loses nothing", FluidIntake);
+        Test("fluids sell and gamble in full hundreds", FluidSelling);
         Test("every tier can be built with earlier unlocks", Producible);
         Test("underground belt carries items past buildings without loss", Tunnels);
         Test("splitter deals items out evenly and skips missing sides", Splitting);
@@ -563,6 +565,52 @@ public static class SelfTest
             try { System.IO.Directory.Delete(Persist.Root, true); } catch { }
             Persist.Root = root;
         }
+    }
+
+    static void FluidIntake()
+    {
+        foreach (var type in new[] { "hub", "outpost" })
+        {
+            var w = Sandbox();
+            var depot = (Dropoff)w.Place(type, new(0, 0), 0, force: true);
+            var pipe = (Pipe)w.Place("pipe", new(depot.Size, 0), 0);
+            w.FluidOf(pipe).Fill("oil", 90.5f);
+            long before = w.Storage.GetValueOrDefault("oil");
+            for (int i = 0; i < 5; i++) w.Step();
+            Check(w.Storage.GetValueOrDefault("oil") == before && w.FluidOf(pipe).Amount == 90.5f, $"{type}: switched off it must leave the pipe alone");
+            depot.TakesFluids = true;
+            for (int i = 0; i < 5; i++) w.Step();
+            Check(w.Storage.GetValueOrDefault("oil") == before + 90 && w.FluidOf(pipe).Amount == 0.5f, $"{type}: should take the 90 whole units, stored {w.Storage.GetValueOrDefault("oil") - before}, left {w.FluidOf(pipe).Amount}");
+            var b = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+            Check(b.At(new(0, 0)) is Dropoff { TakesFluids: true } && b.Storage.GetValueOrDefault("oil") == before + 90, $"{type}: switch or stored fluid got lost in the save");
+        }
+        // An underground pipe feeds a depot only through its open end, here its back, which faces the Outpost.
+        var u = Sandbox();
+        ((Outpost)u.Place("outpost", new(0, 0), 0)).TakesFluids = true;
+        var open = (Pipe)u.Place("pipe_tunnel", new(2, 0), 0);
+        u.FluidOf(open).Fill("water", 10);
+        u.Step();
+        Check(u.Storage.GetValueOrDefault("water") == 10, "an underground pipe's open end should feed the outpost");
+        u.BeginAction();
+        u.Remove(new(0, 0));
+        u.EndAction();
+        u.Undo();
+        Check(u.At(new(0, 0)) is Outpost { TakesFluids: true }, "undo should bring the switch back");
+    }
+
+    static void FluidSelling()
+    {
+        var w = Sandbox();
+        w.AddStorage("oil", 250);
+        w.AutoSell.Add("oil");
+        w.Reserve["oil"] = 0;
+        long coins = w.Coins;
+        for (int i = 0; i < 40; i++) w.Step();
+        Check(w.Storage.GetValueOrDefault("oil") == 50 && w.Coins - coins == 2 * Defs.Items["oil"].Price, $"250 oil should sell 200 and keep 50, left {w.Storage.GetValueOrDefault("oil")}, paid {w.Coins - coins}");
+        w.AddStorage("oil", 150);
+        Check(!w.CanGamble("oil", 150, "iron_plate", 100) && !w.CanGamble("oil", 50, "iron_plate", 100), "fluid bets go in hundreds");
+        Check(w.CanGamble("oil", 100, "iron_plate", 100) && !w.CanGamble("iron_ore", 1, "water", 150), "a bet of 100 oil is fine, a target of 150 water is not");
+        Check(World.GambleChance("oil", 100, "water", 4000) == 0.5, "100 oil (20c) against 4000 water (40c) is 50%");
     }
 
     static void OutpostDelivers()

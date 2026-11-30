@@ -625,6 +625,42 @@ public partial class Main
 Check(FindAll<Label>(_hud).Any(l => l.IsVisibleInTree() && l.Text.Contains($"you bet {Math.Max(1, everything)} and got")), "All bets every coin");
         _hud.ClosePanel();
 
+        // Fluids in storage: both switches, the "per 100" prices and betting in hundreds, all in the mini window.
+        bool PanelFits() => FindAll<Control>(_hud).First(x => x is Button { Text: "Close" } && x.IsVisibleInTree()).GetParent().GetParent().GetParent() is Control panel
+            && new Rect2(0, 0, 400, 300).Encloses(panel.GetGlobalRect()) && FindAll<Control>(panel).Where(c => c.IsVisibleInTree()).All(Fits);
+        CheckButton FluidSwitch() => FindAll<CheckButton>(_hud).First(x => x.IsVisibleInTree() && x.Text == "Accept fluids from pipes");
+        _world.AddStorage("molten_metal", 123456);
+        var hubBuilding = Find<Hub>();
+        _hud.OpenHub(Hud.SellTab);
+        await Wait(0.5);
+        Shot("19_mini_hub_fluids");
+        Check(!hubBuilding.TakesFluids && !FluidSwitch().ButtonPressed && PanelFits(), "the Hub's fluid switch starts off and the Sell tab fits the mini window");
+        FluidSwitch().ButtonPressed = true;
+        Check(hubBuilding.TakesFluids, "the Hub switch turns fluid intake on");
+        hubBuilding.TakesFluids = false;
+        var outpost = new Outpost { Type = "outpost" };
+        _hud.Inspect(outpost);
+        await Wait(0.5);
+        Shot("19b_mini_outpost");
+        FluidSwitch().ButtonPressed = true;
+        Check(outpost.TakesFluids && PanelFits(), "clicking an Outpost shows its fluid switch, which works and fits");
+        _world.AddStorage("oil", 1000);
+        _hud.OpenGamble();
+        await Wait(0.4);
+        picks = FindAll<OptionButton>(_hud).Where(x => x.IsVisibleInTree()).ToList();
+        counts = FindAll<SpinBox>(_hud).Where(x => x.IsVisibleInTree()).ToList();
+        Pick(picks[0], "Oil"); Pick(picks[1], "Iron Plate");
+        await Wait(0.2);
+        Check(counts[0].Value == 100 && counts[0].Step == 100 && PanelFits(), $"a fluid bet starts at 100 and steps in hundreds ({counts[0].Value}, step {counts[0].Step})");
+        counts[0].GetLineEdit().Text = "260";
+        counts[0].Apply();
+        Check(counts[0].Value == 300, $"a typed fluid count snaps to hundreds ({counts[0].Value})");
+        Shot("19c_mini_gamble_fluid");
+        Pick(picks[0], "Iron Ore");
+        counts[0].Value = 5;
+        Check(counts[0].Value == 5 && counts[0].Step == 1, $"back on an item the bet counts in ones ({counts[0].Value}, step {counts[0].Step})");
+        _hud.ClosePanel();
+
         GD.Print(_uiFails == 0 ? "UITEST PASS" : $"UITEST FAIL ({_uiFails})");
         GetTree().Quit(_uiFails == 0 ? 0 : 1);
     }

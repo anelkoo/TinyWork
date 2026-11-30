@@ -52,14 +52,15 @@ public sealed partial class Hud
         Label stored = null;
         var back = Ui.MakeButton("All items", OpenItems, Sfx);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        var body = OpenPanel(def.Name, 560, () => stored.Text = def.Fluid ? "" : $"In storage: {Compact(W.Storage.GetValueOrDefault(id))}" + (W.AutoSell.Contains(id) ? ", auto-sell on" : ""), back);
+        var body = OpenPanel(def.Name, 560, () => stored.Text = $"In storage: {Compact(W.Storage.GetValueOrDefault(id))}" + (W.AutoSell.Contains(id) ? ", auto-sell on" : ""), back);
         var title = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         title.AddChild(Ui.MakeLabel(def.Name, 18));
         title.AddChild(Ui.MakeLabel(Defs.GroupOf(id), 13, Ui.Muted));
         stored = Ui.MakeLabel("", 13, Ui.Muted);
         title.AddChild(stored);
         body.AddChild(Ui.Row(Ui.Icon(Sprites.Items[id], 40), title));
-        body.AddChild(Ui.MakeLabel(def.Fluid ? "A fluid: it lives in pipes and can't be sold." : $"Sells for {def.Price} coins at the Hub", 15, new Color("f7c948")));
+        body.AddChild(Ui.MakeLabel(def.Fluid ? $"Sells for {def.Price} {(def.Price == 1 ? "coin" : "coins")} per {Defs.SellUnit(id)} at the Hub" : $"Sells for {def.Price} coins at the Hub", 15, new Color("f7c948")));
+        if (def.Fluid) body.AddChild(Wrapped("A fluid: it flows through pipes. A Hub or Outpost that accepts fluids puts it into storage.", 13, Ui.Muted));
 
         void Section(string head, string[] lines)
         {

@@ -61,7 +61,7 @@ public sealed partial class Hud
     {
         var pick = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 36), ClipText = true };
         pick.AddThemeConstantOverride("icon_max_width", 20);
-        foreach (var id in ids) pick.AddIconItem(Sprites.Items[id], $"{Defs.Items[id].Name}  ({Defs.Items[id].Price}c)");
+        foreach (var id in ids) pick.AddIconItem(Sprites.Items[id], $"{Defs.Items[id].Name}  ({Defs.PriceTag(id)})");
         var menu = pick.GetPopup();
         for (int i = 0; i < ids.Count; i++) menu.SetItemIconMaxWidth(i, 20);
         menu.MaxSize = new Vector2I(600, (int)Math.Max(120, Size.Y - 40)); // long lists scroll inside the window
@@ -74,7 +74,7 @@ public sealed partial class Hud
     {
         Action tick = null;
         var body = OpenPanel("Gamble", 520, () => tick?.Invoke());
-        var ordered = Defs.Items.Keys.Where(id => !Defs.IsFluid(id)).OrderBy(Defs.GroupIndex).ToList();
+        var ordered = Defs.Items.Keys.OrderBy(Defs.GroupIndex).ToList();
         var have = ordered.Where(id => W.Storage.GetValueOrDefault(id) > 0).ToList();
         if (have.Count == 0) { body.AddChild(Wrapped("Your storage is empty, so there is nothing to bet.", 15, Ui.Text)); return; }
         var targets = ordered.Where(W.CanMake).ToList();
@@ -86,8 +86,18 @@ public sealed partial class Hud
         var owned = Ui.MakeLabel("", 12, Ui.Muted);
         var chance = Wrapped("", 18, Ui.Accent);
         var result = Wrapped("", 15, Ui.Muted);
-        stake.ItemSelected += i => { _stake = have[(int)i]; result.Text = ""; };
-        target.ItemSelected += i => { _target = targets[(int)i]; result.Text = ""; };
+        // Fluid counts move in whole sell units.
+        static void Fit(SpinBox box, string id)
+        {
+            int unit = Defs.SellUnit(id);
+            double count = Math.Max(unit, Math.Round(box.Value / unit) * unit);
+            box.MinValue = 0; // a range steps from its minimum, so 0 keeps the steps on whole hundreds
+            box.Step = unit;
+            box.Value = count;
+            box.MinValue = unit;
+        }
+        stake.ItemSelected += i => { _stake = have[(int)i]; Fit(stakeN, _stake); result.Text = ""; };
+        target.ItemSelected += i => { _target = targets[(int)i]; Fit(targetN, _target); result.Text = ""; };
         stakeN.ValueChanged += v => _stakeN = (long)v;
         targetN.ValueChanged += v => _targetN = (long)v;
         var play = Ui.MakeButton("Gamble", () =>
@@ -120,6 +130,10 @@ public sealed partial class Hud
                 : $"Chance: {Percent(World.GambleChance(_stake, n, _target, m))}" + (n > stored ? "  (not enough in storage)" : "");
             play.Disabled = !W.CanGamble(_stake, n, _target, m);
         };
+        Fit(stakeN, _stake);
+        Fit(targetN, _target);
+        _stakeN = (long)stakeN.Value;
+        _targetN = (long)targetN.Value;
         tick();
     }
 }

@@ -146,12 +146,14 @@ public sealed partial class Hud
             case Pump pu:
                 lines.Add($"Pumps {W.PumpRate * W.SpeedOf(pu) * World.TicksPerSecond:0} water/s into the pipe in front");
                 break;
-            case Outpost:
+            case Outpost o:
                 lines.Add("Delivers into the same storage as the Hub");
+                lines.Add(o.TakesFluids ? "Empties touching pipes into storage" : "Pipes can connect: click to accept fluids");
                 break;
-            case Hub:
+            case Hub h:
                 lines.Add("Central storage: everything delivered here");
                 lines.Add("Click to sell, shop and brew potions");
+                lines.Add(h.TakesFluids ? "Empties touching pipes into storage" : "Pipes can connect: accept fluids in the Sell tab");
                 break;
         }
 

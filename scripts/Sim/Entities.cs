@@ -544,18 +544,34 @@ public sealed class Lab : Entity
     public override void Tick(World w) => Working = w.Researching != null;
 }
 
-public sealed class Hub : Entity
+// Whatever reaches a Hub or Outpost goes into the one central storage. With the switch on, it also empties
+// the pipes that touch it. The switch starts off, so pipes already next to a Hub keep their fluid.
+public abstract class Dropoff : Entity
 {
+    public bool TakesFluids;
     public override bool CanAccept(World w, string item, Vector2I from) => true;
     public override void Accept(World w, string item, Vector2I from, float overflow = 0) => w.Deliver(item, from);
+    public override string Config { get => TakesFluids ? "fluids" : null; set => TakesFluids = value == "fluids"; }
+    public override void Save(EntityData d) => d.A = Config;
+    public override void Load(EntityData d) => Config = d.A;
+
+    public override void Tick(World w)
+    {
+        if (!TakesFluids) return;
+        for (int x = 0; x < Size; x++)
+            for (int y = 0; y < Size; y++)
+                foreach (var dir in Dirs)
+                {
+                    var mine = Pos + new Vector2I(x, y); // an underground pipe only opens to the exact tile it touches
+                    if (w.FluidNetAt(mine + dir, mine) is { Fluid: { } f } net && net.Drain(f, int.MaxValue) is > 0 and var n) w.AddStorage(f, n);
+                }
+    }
 }
 
-// A small second Hub: whatever reaches it goes into the same central storage.
-public sealed class Outpost : Entity
-{
-    public override bool CanAccept(World w, string item, Vector2I from) => true;
-    public override void Accept(World w, string item, Vector2I from, float overflow = 0) => w.Deliver(item, from);
-}
+public sealed class Hub : Dropoff { }
+
+// A small second Hub.
+public sealed class Outpost : Dropoff { }
 
 // Takes items from behind and deals them out in turn to the front, right and left, skipping any side that can't take one.
 public sealed class Splitter : Entity

@@ -4,7 +4,8 @@ using Godot;
 
 namespace TinyWorks.Sim;
 
-// Fluids are items too (names, colours, icons), but only ever live in pipes and machines, never on belts or in storage.
+// Fluids are items too (names, colours, icons). They are never on belts or in chests; a Hub or Outpost can drain them
+// from a pipe into storage. A fluid's Price is for Defs.SellUnit of it.
 public sealed record ItemDef(string Id, string Name, Color Color, int Price, bool Fluid = false);
 public sealed record BuildingDef(string Id, string Name, int Size, (string Item, int Count)[] Cost);
 // Unlock: null = available from the start, otherwise a key some milestone unlocks.
@@ -212,14 +213,14 @@ public static class Defs
         Item("fertilizer", "Fertilizer", "8ac24a", 8);
         Item("fuel", "Fuel", "e8903a", 10);
         Item("explosive", "Explosive", "c03838", 24);
-        Fluid("water", "Water", "4f8fd9");
-        Fluid("black_goo", "Black Goo", "3a2f45");
-        Fluid("sparkgas", "Sparkgas", "b6e86a");
-        Fluid("steam", "Steam", "e0e8f0");
-        Fluid("molten_metal", "Molten Metal", "f07a2a");
-        Fluid("acid", "Acid", "c86ae8");
-        Fluid("oil", "Oil", "5a4a2a");
-        Fluid("diesel", "Diesel", "d9b84a");
+        Fluid("water", "Water", "4f8fd9", 1);
+        Fluid("black_goo", "Black Goo", "3a2f45", 10);
+        Fluid("sparkgas", "Sparkgas", "b6e86a", 15);
+        Fluid("steam", "Steam", "e0e8f0", 10);
+        Fluid("molten_metal", "Molten Metal", "f07a2a", 35);
+        Fluid("acid", "Acid", "c86ae8", 60);
+        Fluid("oil", "Oil", "5a4a2a", 20);
+        Fluid("diesel", "Diesel", "d9b84a", 25);
 
         Building("belt", "Belt", 1, ("iron_plate", 1));
         Building("fast_belt", "Fast Belt", 1, ("iron_plate", 1), ("gear", 1), ("iron_nail", 2));
@@ -324,7 +325,7 @@ public static class Defs
     }
 
     static void Item(string id, string name, string hex, int price) => Items[id] = new ItemDef(id, name, new Color(hex), price);
-    static void Fluid(string id, string name, string hex) => Items[id] = new ItemDef(id, name, new Color(hex), 0, true);
+    static void Fluid(string id, string name, string hex, int price) => Items[id] = new ItemDef(id, name, new Color(hex), price, true);
     static void Building(string id, string name, int size, params (string, int)[] cost) => Buildings[id] = new BuildingDef(id, name, size, cost);
 
 
@@ -338,6 +339,9 @@ public static class Defs
 
     public static bool IsBelt(string type) => BaseOf(type) == "belt";
     public static bool IsFluid(string id) => id != null && Items.TryGetValue(id, out var d) && d.Fluid;
+    // How many units one Price pays for. Fluids come in the thousands, so they sell and gamble per 100.
+    public static int SellUnit(string id) => IsFluid(id) ? 100 : 1;
+    public static string PriceTag(string id) => IsFluid(id) ? $"{Items[id].Price}c/{SellUnit(id)}" : $"{Items[id].Price}c";
     public static Recipe RecipeById(string id) => Recipes.FirstOrDefault(r => r.Id == id);
     // Doubles per level up to level 10, then grows x1.5 per level (endless upgrades), capped so it never overflows.
     public static long UpgradeCost(Upgrade u, int level)

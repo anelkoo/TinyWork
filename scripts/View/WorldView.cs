@@ -706,6 +706,7 @@ public sealed partial class WorldView : Node2D
         Pump pu => pu.Front == p.Pos,
         Refinery r => r.Front == p.Pos || r.Back == p.Pos,
         Generator => true,
+        Dropoff d => d.TakesFluids,
         _ => false,
     };
 

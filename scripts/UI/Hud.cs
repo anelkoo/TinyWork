@@ -509,6 +509,7 @@ public sealed partial class Hud : Control
         switch (e)
         {
             case Hub: OpenHub(SellTab); break;
+            case Outpost o: OpenOutpost(o); break;
             case Assembler a: OpenRecipePicker(a); break;
             case Inserter i: OpenFilterPicker(i); break;
             case Splitter sp: PickItem("Splitter filter", "This item goes out to the sides, everything else straight on. Without a filter items take turns on all three outputs.", sp.Filter, true, id => sp.Filter = id); break;
@@ -660,6 +661,7 @@ public sealed partial class Hud : Control
             var info = Ui.MakeLabel("Auto-sell turns items delivered here into coins. The reserve always stays in storage for building.", 13, Ui.Muted);
             info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             body.AddChild(info);
+            if (W.Entities.Find(x => x is Hub) is Hub hub) body.AddChild(FluidSwitch(hub));
             string group = null;
             foreach (var (id, def) in Defs.Items.OrderBy(x => Defs.GroupIndex(x.Key)))
             {
@@ -670,7 +672,7 @@ public sealed partial class Hud : Control
                 sell.Toggled += on => { if (on) W.AutoSell.Add(id); else W.AutoSell.Remove(id); Sfx.Play("click"); };
                 var reserve = new SpinBox { MinValue = 0, MaxValue = 100000, Step = 10, Value = W.Reserved(id), Prefix = "keep", CustomMinimumSize = new Vector2(_mini ? 90 : 110, 0), TooltipText = "How many to keep in storage" };
                 reserve.ValueChanged += v => W.Reserve[id] = (int)v;
-                var name = Ui.Grow(Ui.MakeLabel($"{def.Name}  ({def.Price}c)", 14));
+                var name = Ui.Grow(Ui.MakeLabel($"{def.Name}  ({Defs.PriceTag(id)})", 14));
                 refresh.Add(() => count.Text = Compact(W.Storage.GetValueOrDefault(id)));
                 if (_mini)
                 {
@@ -853,6 +855,22 @@ public sealed partial class Hud : Control
         body.AddChild(Ui.MakeLabel("Inserters fill and empty chests. With a limit it takes no more of an item once it holds that many.", 12, Ui.Muted));
     }
 
+    CheckButton FluidSwitch(Dropoff d)
+    {
+        var take = new CheckButton { Text = "Accept fluids from pipes", ButtonPressed = d.TakesFluids, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, TooltipText = "Pipes touching this building empty into storage" };
+        take.Toggled += on => { d.TakesFluids = on; Sfx.Play("click"); };
+        return take;
+    }
+
+    void OpenOutpost(Outpost o)
+    {
+        var body = OpenPanel("Outpost", 420);
+        body.AddChild(FluidSwitch(o));
+        var info = Ui.MakeLabel("Delivers into the same storage as the Hub. With the switch on, pipes that touch it empty into storage. Sell fluids in the Hub.", 12, Ui.Muted);
+        info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(info);
+    }
+
     void OpenPipe(Pipe p)
     {
         Label what = null;
@@ -865,7 +883,7 @@ public sealed partial class Hud : Control
         });
         what = Ui.MakeLabel("", 16, Ui.Accent);
         bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12) };
-        var info = Ui.MakeLabel("Pipes that touch form one network holding a single fluid. Pumps push water into the pipe in front of them. Refineries take fluid from behind and put it out in front. Generators next to a sparkgas or steam pipe burn it. Press V to see underground pipes.", 12, Ui.Muted);
+        var info = Ui.MakeLabel("Pipes that touch form one network holding a single fluid. Pumps push water into the pipe in front of them. Refineries take fluid from behind and put it out in front. Generators next to a sparkgas or steam pipe burn it. A Hub or Outpost can empty pipes into storage. Press V to see underground pipes.", 12, Ui.Muted);
         info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         foreach (var c in new Control[] { what, bar, info }) body.AddChild(c);
     }

@@ -246,10 +246,11 @@ public sealed class World
     {
         foreach (var item in AutoSell)
         {
-            long excess = Storage.GetValueOrDefault(item) - Reserved(item);
-            if (excess <= 0 || !Defs.Items.TryGetValue(item, out var def)) continue;
-            AddStorage(item, -excess);
-            long paid = (long)Math.Round(excess * def.Price * SellMultiplier);
+            if (!Defs.Items.TryGetValue(item, out var def)) continue;
+            long unit = Defs.SellUnit(item), lots = (Storage.GetValueOrDefault(item) - Reserved(item)) / unit; // only full lots sell
+            if (lots <= 0) continue;
+            AddStorage(item, -lots * unit);
+            long paid = (long)Math.Round(lots * def.Price * SellMultiplier);
             Coins += paid;
             CoinsEarned += paid;
             Session.Coins += paid;
@@ -294,8 +295,9 @@ public sealed class World
     }
 
     // The one value per item is its sell price: a second one would let you gamble cheap, win dear and sell.
-    static long Worth(string item, long n) => n * Defs.Items[item].Price;
+    static long Worth(string item, long n) => n / Defs.SellUnit(item) * Defs.Items[item].Price;
     public static double GambleChance(string stake, long stakeN, string target, long targetN) => (double)Worth(stake, stakeN) / Worth(target, targetN);
+    static bool WholeLots(string item, long n) => n % Defs.SellUnit(item) == 0;
 
     public const int MaxGambleChance = 95; // percent: a sure swap would be a free converter
     public const long MaxGambleCount = 1_000_000;
@@ -308,7 +310,7 @@ public sealed class World
         : Defs.Recipes.Any(r => r.Out == item && IsUnlocked(r.Unlock) && IsUnlocked(r.Machine) && r.In.All(x => CanMake(x.Item))));
 
     public bool CanGamble(string stake, long stakeN, string target, long targetN) =>
-        stake != null && target != null && !Defs.IsFluid(stake) && !Defs.IsFluid(target) && CanMake(target)
+        stake != null && target != null && WholeLots(stake, stakeN) && WholeLots(target, targetN) && CanMake(target)
         && stakeN >= 1 && stakeN <= Storage.GetValueOrDefault(stake) && targetN >= 1 && targetN <= MaxGambleCount
         && !GambleTooSure(stake, stakeN, target, targetN);
 
