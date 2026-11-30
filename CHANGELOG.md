@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+## v0.1.6 Beta (2026-11-30)
+
 - Store and sell fluids (#19): the Hub (Sell tab) and every Outpost (click it) have a new switch, "Accept fluids from pipes". It starts off, so your pipes keep their fluid until you turn it on. Switched on, pipes touching the building empty into storage.
   - All 8 fluids have a price per 100 and work with Auto-sell and the reserve; only full hundreds sell. Water 1, Black Goo 10, Steam 10, Sparkgas 15, Oil 20, Diesel 25, Molten Metal 35, Acid 60.
   - The Gamble window takes fluids too, in steps of 100.
