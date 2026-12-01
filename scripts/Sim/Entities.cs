@@ -23,6 +23,7 @@ public abstract class Entity
     public int Size => Defs.Buildings[Type].Size;
 
     public virtual void Tick(World w) { }
+    public virtual void Halt() { } // instead of Tick while switched off: whatever is drawn gliding stands still
     public virtual bool CanAccept(World w, string item, Vector2I from) => false;
     public virtual bool OutputsTo(Vector2I t) => false; // pushes items into this tile (belts draw it as a join)
     public virtual void Accept(World w, string item, Vector2I from, float overflow = 0) { }
@@ -119,7 +120,7 @@ public sealed class Belt : Entity
 
     public override bool CanAccept(World w, string item, Vector2I from)
     {
-        if (from == Front) return false;
+        if (from == Front || w.SwitchedOff(this)) return false;
         float e = EntryFor(w, from);
         foreach (var it in Items) if (Mathf.Abs(it.Pos - e) < Spacing - 0.0001f) return false;
         return true;
@@ -181,6 +182,7 @@ public sealed class Belt : Entity
         }
     }
 
+    public override void Halt() { foreach (var it in Items) { it.Prev = it.Pos; it.PrevSide = it.SideLeft; } }
     public override void Contents(List<string> into) { foreach (var it in Items) into.Add(it.Id); }
 
     public override void Save(EntityData d)
@@ -371,11 +373,11 @@ public sealed class Inserter : Entity
     public string Held, Filter;
     public float Arm, PrevArm; // 0 = over the back tile, 1 = over the front tile
 
+    public override void Halt() => PrevArm = Arm;
+
     public override void Tick(World w)
     {
         PrevArm = Arm;
-        Working = false;
-        if (w.SwitchedOff(this)) return; // the arm stops where it is
         Working = true;
         float swing = Swing * w.ArmSpeed * w.PowerBoost(this) * Defs.SpeedOf(Type);
         if (Held == null && Arm > 0) { Arm = Mathf.Max(0, Arm - swing); return; }
@@ -644,7 +646,8 @@ public sealed class Splitter : Entity
 
     public Vector2I OutTile(int k) => Pos + Dirs[(Rot + Turn[k]) % 4];
     public override bool OutputsTo(Vector2I t) => t != Back && (t - Pos).LengthSquared() == 1;
-    public override bool CanAccept(World w, string item, Vector2I from) => from == Back && (Lane.Count == 0 || Lane[^1].Pos >= Spacing);
+    public override bool CanAccept(World w, string item, Vector2I from) => from == Back && !w.SwitchedOff(this) && (Lane.Count == 0 || Lane[^1].Pos >= Spacing);
+    public override void Halt() { foreach (var it in Lane) it.Prev = it.Pos; }
     public override void Accept(World w, string item, Vector2I from, float overflow = 0)
     {
         float p = Lane.Count == 0 ? overflow : Mathf.Min(overflow, Lane[^1].Pos - Spacing); // never closer than Spacing
@@ -731,7 +734,8 @@ public sealed class Tunnel : Entity
     public readonly List<Item> Lane = new(); // front first
 
     public override bool OutputsTo(Vector2I t) => Exit && t == Front;
-    public override bool CanAccept(World w, string item, Vector2I from) => !Exit && from == Back && (Lane.Count == 0 || Lane[^1].Pos >= Spacing);
+    public override bool CanAccept(World w, string item, Vector2I from) => !Exit && from == Back && !w.SwitchedOff(this) && (Lane.Count == 0 || Lane[^1].Pos >= Spacing);
+    public override void Halt() { foreach (var it in Lane) it.Prev = it.Pos; }
     public override void Accept(World w, string item, Vector2I from, float overflow = 0)
     {
         float p = Lane.Count == 0 ? overflow : Mathf.Min(overflow, Lane[^1].Pos - Spacing); // never closer than Spacing
@@ -752,7 +756,7 @@ public sealed class Tunnel : Entity
             it.Pos = Mathf.Max(it.Pos, Mathf.Min(it.Pos + Speed, limit));
         }
         // Hand on everything past the end, with how far it got, so a fast line keeps its full rate.
-        var next = exit == null ? null : w.At(exit.Front);
+        var next = exit == null || w.SwitchedOff(exit) ? null : w.At(exit.Front); // a stopped exit lets nothing out
         while (Lane.Count > 0 && Lane[0].Pos >= end && next != null && next.CanAccept(w, Lane[0].Id, exit.Pos))
         {
             next.Accept(w, Lane[0].Id, exit.Pos, Lane[0].Pos - end);

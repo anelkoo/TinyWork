@@ -486,7 +486,7 @@ public sealed partial class WorldView : Node2D
 
         _mod = W.Worn("belt")?.Color ?? Colors.White;
         foreach (var e in W.Entities)
-            if (e is Belt b && view.HasPoint(Center(b.Pos))) DrawBelt(b, frame);
+            if (e is Belt b && view.HasPoint(Center(b.Pos))) DrawBelt(b, W.SwitchedOff(b) ? 0 : frame); // a stopped belt stands still
         var machineTint = W.Worn("machine")?.Color ?? Colors.White;
 
         foreach (var e in W.Entities)
@@ -573,7 +573,7 @@ public sealed partial class WorldView : Node2D
                     DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
                     break;
                 case Splitter sp:
-                    Sprite(Sprites.BeltFrames["belt"][frame], c, Angle(sp.Rot), Vector2.One);
+                    Sprite(Sprites.BeltFrames["belt"][W.SwitchedOff(sp) ? 0 : frame], c, Angle(sp.Rot), Vector2.One);
                     foreach (var it in sp.Lane)
                     {
                         float k = Mathf.Lerp(it.Prev, it.Pos, beltF);
@@ -663,6 +663,7 @@ public sealed partial class WorldView : Node2D
                     Sprite(Sprites.Icons["void"], c, J("production") ? anim * 2 : 0, sq);
                     break;
             }
+            if (W.SwitchedOff(e)) DrawOffMark(c);
             if (e is not Pole && Defs.TierOf(e.Type) is > 0 and var tier) // the same pips as the icon
                 for (int k = 0; k < tier; k++)
                 {
@@ -670,6 +671,9 @@ public sealed partial class WorldView : Node2D
                     DrawRect(new Rect2(c + new Vector2(-7 + k * 3, -7), Vector2.One * 2), Sprites.Glow);
                 }
         }
+
+        foreach (var e in W.Entities) // belts are drawn in their own pass above, so their marks come here
+            if (e is Belt && view.HasPoint(Center(e.Pos)) && W.SwitchedOff(e)) DrawOffMark(Center(e.Pos));
 
         _mod = Colors.White;
         if (Underground) DrawUnderground(view, beltF);
@@ -925,6 +929,14 @@ public sealed partial class WorldView : Node2D
         }
     }
 
+    // A pause sign in the bottom-right corner of whatever a signal has stopped.
+    void DrawOffMark(Vector2 c)
+    {
+        DrawRect(new Rect2(c + new Vector2(2, 2), new Vector2(6, 6)), Sprites.Ink);
+        DrawRect(new Rect2(c + new Vector2(3, 3), new Vector2(1, 4)), SignalColor(Defs.MaxSignal));
+        DrawRect(new Rect2(c + new Vector2(6, 3), new Vector2(1, 4)), SignalColor(Defs.MaxSignal));
+    }
+
     static Color SignalColor(int value) => value == 0 ? new Color("6a2a30") : new Color("a83038").Lerp(new Color("ff5a4a"), value / (float)Defs.MaxSignal);
 
     // The lever leans up when off and down when on; the button's cap shrinks and lights up while pressed.
@@ -948,7 +960,7 @@ public sealed partial class WorldView : Node2D
     {
         var col = SignalColor(W.SignalAt(wire.Pos));
         foreach (var d in Entity.Dirs)
-            if (W.At(wire.Pos + d) is SignalWire or SignalSource or SignalLamp or Inserter)
+            if (W.At(wire.Pos + d) is { } n && (n is SignalWire or SignalSource or SignalLamp || Defs.Switchable(n.Type)))
             {
                 var end = c + (Vector2)d * (T / 2f);
                 DrawLine(c, end, Sprites.Ink, 4);

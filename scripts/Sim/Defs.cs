@@ -92,7 +92,7 @@ public static class Defs
     // Short lines: the hover card does not wrap, and the mini window is 400 px wide.
     public static readonly Dictionary<string, string> SignalInfo = new()
     {
-        ["signal_wire"] = "Touching wires share a signal, 0 to 15.\nAn inserter next to a wire\nonly works while it is above 0",
+        ["signal_wire"] = "Touching wires share a signal, 0 to 15.\nBelts, machines and inserters next\nto a wire only work while above 0",
         ["lever"] = "Click to switch it on or off.\nSends 15 forward while on",
         ["button"] = "Click it: sends 15 forward\nfor one second",
         ["xor_gate"] = "Sends a side signal forward\nonly if the other side has none",
@@ -102,6 +102,9 @@ public static class Defs
         ["and_gate"] = "Sends the weaker of its two\nside signals forward",
         ["or_gate"] = "Sends the stronger of its two\nside signals forward",
     };
+    // What a signal wire next to it can stop.
+    static readonly HashSet<string> SwitchableBases = new() { "belt", "splitter", "tunnel", "inserter", "miner", "furnace", "assembler", "refinery", "pump" };
+    public static bool Switchable(string type) => SwitchableBases.Contains(BaseOf(type));
     public static bool UsesPower(string type) => PowerUse.ContainsKey(BaseOf(type));
     // Tiles per tick for everything that carries items along (x80 = items/s). The self-test runs each one at full load.
     public static readonly Dictionary<string, float> BeltSpeed = new()

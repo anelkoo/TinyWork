@@ -533,9 +533,11 @@ public sealed class World
 
     public int SignalNear(Vector2I t) => Entity.Dirs.Max(d => SignalAt(t + d));
 
-    // An inserter with no wire next to it always runs; with wires, one of them needs a signal.
+    // With no wire next to it a belt or machine always runs; with wires, one of them needs a signal.
     public bool SwitchedOff(Entity e)
     {
+        EnsureSignals();
+        if (_signalOf.Count == 0 || !Defs.Switchable(e.Type)) return false;
         bool wired = false;
         foreach (var d in Entity.Dirs)
         {
@@ -696,12 +698,19 @@ public sealed class World
         CarrierPass++;
         foreach (var e in TickOrder())
         {
+            if (SwitchedOff(e))
+            {
+                e.Halt();
+                e.Working = false;
+                e.Idle = 0; // stopped on purpose: no bottleneck bubble
+                continue;
+            }
             e.Tick(this);
             e.Idle = e.Working ? 0 : e.Idle + 1;
         }
         // Belt Rush moves everything that carries items again, as a whole, so items cross several tiles in one tick.
         for (BeltPass = 1; BeltPass < (int)Strength("belt_rush"); BeltPass++, CarrierPass++)
-            foreach (var e in TickOrder()) if (IsCarrier(e)) e.Tick(this);
+            foreach (var e in TickOrder()) if (IsCarrier(e) && !SwitchedOff(e)) e.Tick(this);
         BeltPass = 0;
         if (Tick % 20 == 0) AutoSellPass();
         StepPotions();

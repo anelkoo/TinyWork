@@ -74,6 +74,7 @@ public static class SelfTest
         Test("signal gates follow their truth tables, one tick per step", SignalGates);
         Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
         Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
+        Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1517,6 +1518,63 @@ public static class SelfTest
         Run(w, 5);
         var half = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
         Check(((Switch)half.At(new(10, 10))).Left == button.Left && button.Left > 0, "a pressed button keeps its time through a save");
+    }
+
+    static void SwitchOffMachines()
+    {
+        // source -> three belts -> chest, one per kind of carrier in the middle; the wire sits beside the middle piece.
+        foreach (var kind in new[] { "belt", "splitter", "tunnel in", "tunnel out" })
+        {
+            var w = Sandbox();
+            ((ItemSource)w.Place("source", new(0, 10), 0)).Item = "gear";
+            w.Place("belt", new(1, 10), 0);
+            Entity mid;
+            if (kind.StartsWith("tunnel"))
+            {
+                var a = w.Place("tunnel", new(2, 10), 0); var b = w.Place("tunnel", new(4, 10), 0);
+                mid = kind == "tunnel in" ? a : b;
+                w.Place("belt", new(5, 10), 0);
+            }
+            else
+            {
+                mid = w.Place(kind, new(2, 10), 0);
+                for (int x = 3; x <= 5; x++) w.Place("belt", new(x, 10), 0);
+            }
+            var chest = (Chest)w.Place("chest", new(6, 10), 0);
+            for (int i = 0; i < 100; i++) w.Step();
+            Check(chest.Count > 0, $"{kind}: the line runs without a wire");
+            var wire = mid.Pos + new Vector2I(0, 1);
+            w.Place("signal_wire", wire, 0);
+            for (int i = 0; i < 100; i++) w.Step(); // what is already past the stopped piece arrives
+            int arrived = chest.Count;
+            int Held() { var all = new List<string>(); foreach (var e in w.Entities) if (e is not Chest) e.Contents(all); return all.Count; }
+            int held = Held();
+            for (int i = 0; i < 100; i++) w.Step();
+            Check(chest.Count == arrived && Held() == held, $"{kind}: nothing moves past a stopped piece ({arrived} -> {chest.Count}, held {held} -> {Held()})");
+            w.Place("lever", wire + new Vector2I(0, 1), 3);
+            ((Switch)w.At(wire + new Vector2I(0, 1))).Press();
+            for (int i = 0; i < 100; i++) w.Step();
+            Check(chest.Count > arrived, $"{kind}: the signal starts the line again");
+        }
+
+        var s = Sandbox();
+        s.ForcedOre[new(10, 10)] = "iron_ore";
+        var miner = (Miner)s.Place("miner", new(10, 10), 0);
+        var furnace = (Furnace)s.Place("furnace", new(20, 10), 0);
+        for (int i = 0; i < 5; i++) furnace.Accept(s, "iron_ore", new(19, 10));
+        var asm = (Assembler)s.Place("assembler", new(30, 10), 0, config: "gear");
+        asm.Inv["iron_plate"] = 4;
+        var pipe = (Pipe)s.Place("pipe", new(41, 10), 0);
+        var pump = s.Place("pump", new(40, 10), 0);
+        for (int i = 0; i < 5; i++) s.Step();
+        foreach (var e in new Entity[] { miner, furnace, asm, pump }) s.Place("signal_wire", e.Pos + new Vector2I(0, 1), 0);
+        var net = s.FluidOf(pipe);
+        float ore = miner.Progress, smelt = furnace.Progress, craft = asm.Progress, water = net.Amount;
+        for (int i = 0; i < 100; i++) s.Step();
+        Check(miner.Progress == ore && furnace.Progress == smelt && asm.Progress == craft && s.FluidOf(pipe).Amount == water, "stopped machines keep their progress");
+        Check(new Entity[] { miner, furnace, asm, pump }.All(e => s.SwitchedOff(e) && e.Status == null), "stopped machines show no bottleneck");
+        Check(furnace.CanAccept(s, "iron_ore", new(19, 10)), "a stopped machine still takes input");
+        Check(!s.SwitchedOff(s.Place("chest", new(20, 11 + 1), 0)) && !s.SwitchedOff(s.Place("generator", new(30, 12), 0)), "chests and generators can't be switched off");
     }
 
     // Pass "--legacy <dir>" with copies of real saves to check they still load (never the live save folder).

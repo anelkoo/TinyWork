@@ -89,7 +89,6 @@ public sealed partial class Hud
             case Inserter ins:
                 lines.Add(ins.Filter == null ? "Takes anything the target accepts" : $"Only takes {N(ins.Filter)}");
                 if (ins.Held != null) lines.Add($"Holding {N(ins.Held)}");
-                if (W.SwitchedOff(ins)) lines.Add("Switched off: no signal on its wire");
                 break;
             case SignalWire:
                 lines.Add($"Signal {W.SignalAt(e.Pos)} of {Defs.MaxSignal}");
@@ -169,6 +168,7 @@ public sealed partial class Hud
                 break;
         }
 
+        if (W.SwitchedOff(e)) lines.Add("Switched off: no signal on its wire");
         if (Defs.UsesPower(e.Type))
             lines.Add(W.PowerBoost(e) > 1.01f ? $"Powered: {Defs.X(Mathf.Snapped(W.PowerBoost(e), 0.1f))} speed"
                 : W.NetOf(e) != null ? "On a pole, but no power yet: normal speed" : "No power: works at normal speed");
