@@ -10,10 +10,12 @@ Everything that changed since the last release goes under "Unreleased". A new re
   - Gates send into the wire in front. NOT reads the wire behind and sends 15 when it has no signal, else 0. AND and OR read the wires on both sides and send the weaker or the stronger signal.
   - You work a Lever or a Button by clicking it with nothing selected. A lever stays on until the next click, a button sends 15 for one second.
   - XOR sends the signal of one side forward only while the other side has none.
+  - Delay sends the signal from the wire behind it forward one second later, unchanged. Put several in a row for longer.
+  - Latch remembers: a signal from behind turns it on, a signal from either side turns it off, and off wins if both come at once.
   - The Signal Lamp lights up while a wire next to it has a signal.
   - Belts, splitters, underground belts, inserters, miners, furnaces, assemblers, refineries and pumps next to a signal wire only work while the signal is above 0. A pause sign shows what is stopped. Without a wire everything works as before.
   - A stopped belt, splitter or underground belt takes nothing in, so the line before it backs up. A stopped machine keeps its progress and can still be filled and emptied. To lock one splitter output, stop a belt on it.
-  - Each gate or sensor takes one tick (1/20 s) to pass a change on, so loops are safe: a NOT gate feeding itself just blinks.
+  - Apart from the Delay, each gate or sensor takes one tick (1/20 s) to pass a change on, so loops are safe: a NOT gate feeding itself just blinks.
   - All logic parts share one hotbar slot. Tab switches between them.
 - The game download no longer includes developer analysis files it never used.
 

@@ -47,7 +47,8 @@ public abstract class Entity
         "pole" => new Pole(),
         "signal_wire" => new SignalWire(),
         "item_sensor" => new ItemSensor(),
-        "not_gate" or "and_gate" or "or_gate" or "xor_gate" => new Gate(),
+        "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" => new Gate(),
+        "delay" => new Delay(),
         "lever" or "button" => new Switch(),
         "signal_lamp" => new SignalLamp(),
         "splitter" => new Splitter(),
@@ -533,6 +534,27 @@ public sealed class ItemSensor : SignalSource
     public override int Read(World w) => w.At(Back) is Belt { Items.Count: > 0 } ? Defs.MaxSignal : 0;
 }
 
+// Passes the wire behind on unchanged, Defs.DelayTicks later: one tick like every source, the rest waits in line.
+public sealed class Delay : SignalSource
+{
+    readonly Queue<int> _line = new(); // oldest first
+
+    public override int Read(World w) // called exactly once per tick
+    {
+        _line.Enqueue(w.SignalAt(Back));
+        return _line.Count < Defs.DelayTicks ? 0 : _line.Dequeue();
+    }
+
+    public override void Save(EntityData d) { base.Save(d); d.Ints = _line.ToList(); }
+
+    public override void Load(EntityData d)
+    {
+        base.Load(d);
+        _line.Clear();
+        if (d.Ints != null) foreach (var v in d.Ints.Take(Defs.DelayTicks - 1)) _line.Enqueue(Math.Clamp(v, 0, Defs.MaxSignal));
+    }
+}
+
 // A lever or button, worked by clicking it. Left: ticks a button stays pressed, -1 for a lever that is on.
 public sealed class Switch : SignalSource
 {
@@ -550,13 +572,15 @@ public sealed class Switch : SignalSource
 public sealed class SignalLamp : Entity { }
 
 // NOT reads the wire behind. The others read both sides: AND the weaker, OR the stronger,
-// XOR the one signal if the other side has none.
+// XOR the one signal if the other side has none. A latch is set from behind and reset from either side (reset wins);
+// with neither it keeps what it sends, which every source saves.
 public sealed class Gate : SignalSource
 {
     public override int Read(World w)
     {
         if (Type == "not_gate") return w.SignalAt(Back) == 0 ? Defs.MaxSignal : 0;
         int a = w.SignalAt(Pos + Dirs[(Rot + 1) % 4]), b = w.SignalAt(Pos + Dirs[(Rot + 3) % 4]);
+        if (Type == "latch") return a > 0 || b > 0 ? 0 : w.SignalAt(Back) > 0 ? Defs.MaxSignal : Out;
         return Type == "and_gate" ? Math.Min(a, b) : Type == "xor_gate" && a > 0 && b > 0 ? 0 : Math.Max(a, b);
     }
 }

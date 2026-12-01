@@ -160,7 +160,8 @@ public static class Sprites
         Icons["tank"] = PaintTank().Tex();
         Icons["signal_wire"] = PaintSignalWire().Tex();
         Icons["item_sensor"] = PaintSensor().Tex();
-        foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010"), ("xor_gate", "101,101,010,101,101") }) // ! A O X
+        foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010"), ("xor_gate", "101,101,010,101,101"),
+            ("delay", "111,101,010,101,111"), ("latch", "100,100,100,100,111") }) // ! A O X, an hourglass, L
         {
             GateFaces[type] = PaintGate(letter, false).Tex();
             Icons[type] = PaintGate(letter, true).Tex();

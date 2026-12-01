@@ -75,6 +75,8 @@ public static class SelfTest
         Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
         Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
         Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
+        Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
+        Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1587,6 +1589,87 @@ public static class SelfTest
         Check(new Entity[] { miner, furnace, asm, pump }.All(e => s.SwitchedOff(e) && e.Status == null), "stopped machines show no bottleneck");
         Check(furnace.CanAccept(s, "iron_ore", new(19, 10)), "a stopped machine still takes input");
         Check(!s.SwitchedOff(s.Place("chest", new(20, 11 + 1), 0)) && !s.SwitchedOff(s.Place("generator", new(30, 12), 0)), "chests and generators can't be switched off");
+    }
+
+    static World Reload(World w) => World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+
+    static void Delays()
+    {
+        var w = Sandbox();
+        var button = (Switch)w.Place("button", new(10, 10), 0);
+        w.Place("signal_wire", new(11, 10), 0);
+        w.Place("delay", new(12, 10), 0);
+        w.Place("signal_wire", new(13, 10), 0);
+        for (int i = 0; i < 5; i++) w.Step();
+        button.Press();
+        var back = (World)null;
+        int inAt = -1, outAt = -1, outFor = 0;
+        var cur = w;
+        for (int i = 0; i < 100; i++)
+        {
+            if (i == 30) cur = back = Reload(w); // reload while the pulse is inside the delay or leaving it
+            cur.Step();
+            if (inAt < 0 && cur.SignalAt(new(11, 10)) > 0) inAt = i;
+            if (cur.SignalAt(new(13, 10)) == 0) continue;
+            if (outAt < 0) outAt = i;
+            outFor++;
+        }
+        Check(back != null && outAt - inAt == Defs.DelayTicks, $"the pulse comes out {Defs.DelayTicks} ticks later, got {outAt - inAt}");
+        Check(outFor == Defs.ButtonTicks, $"the pulse keeps its length of {Defs.ButtonTicks} ticks, got {outFor}");
+
+        // A reload while the whole pulse is still waiting inside.
+        button = (Switch)w.Place("button", new(10, 20), 0);
+        w.Place("signal_wire", new(11, 20), 0);
+        w.Place("delay", new(12, 20), 0);
+        w.Place("delay", new(14, 20), 0);
+        w.Place("signal_wire", new(13, 20), 0);
+        w.Place("signal_wire", new(15, 20), 0);
+        for (int i = 0; i < 5; i++) w.Step();
+        button.Press();
+        for (int i = 0; i < 10; i++) w.Step();
+        var loaded = Reload(w);
+        int on = 0, first = -1;
+        for (int i = 0; i < 100; i++)
+        {
+            w.Step(); loaded.Step();
+            Check(w.SignalAt(new(15, 20)) == loaded.SignalAt(new(15, 20)), $"two chained delays differ {i + 1} ticks after loading");
+            if (loaded.SignalAt(new(15, 20)) > 0) { on++; if (first < 0) first = i; }
+        }
+        Check(on == Defs.ButtonTicks && first > Defs.DelayTicks, $"two delays in a row add up, pulse {on} ticks, first after {first}");
+    }
+
+    static void Latches()
+    {
+        var w = Sandbox();
+        var set = (Switch)w.Place("lever", new(8, 10), 0);
+        w.Place("signal_wire", new(9, 10), 0);
+        w.Place("latch", new(10, 10), 0);
+        var output = new Vector2I(11, 10);
+        w.Place("signal_wire", output, 0);
+        var resets = new Switch[2];
+        for (int side = 0; side < 2; side++)
+        {
+            int dy = side == 0 ? 1 : -1;
+            w.Place("signal_wire", new(10, 10 + dy), 0);
+            resets[side] = (Switch)w.Place("lever", new(10, 10 + 2 * dy), side == 0 ? 3 : 1);
+        }
+        void Run() { for (int i = 0; i < 4; i++) w.Step(); }
+        Run();
+        Check(w.SignalAt(output) == 0, "a new latch is off");
+        foreach (var reset in resets)
+        {
+            set.Press(); Run();
+            set.Press(); Run();
+            Check(w.SignalAt(output) == 15, "it stays on after the set signal is gone");
+            var loaded = Reload(w);
+            for (int i = 0; i < 4; i++) loaded.Step();
+            Check(loaded.SignalAt(output) == 15, "it is still on after loading");
+            reset.Press(); Run();
+            reset.Press(); Run();
+            Check(w.SignalAt(output) == 0, "it stays off after a reset from either side");
+        }
+        resets[0].Press(); set.Press(); Run();
+        Check(w.SignalAt(output) == 0, "reset wins over set");
     }
 
     // Pass "--legacy <dir>" with copies of real saves to check they still load (never the live save folder).
