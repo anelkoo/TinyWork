@@ -89,13 +89,14 @@ public static class Defs
         : BeltSpeed.TryGetValue(type, out var v) ? $"Moves {v * 80:0} items/s"
         : TiersOf(type) == PoleTiers ? $"Wires {WireRangeOf(type)} tiles, powers {PoleReachOf(type) * 2 + 1}x{PoleReachOf(type) * 2 + 1}"
         : $"Works at {X(SpeedOf(type))} speed";
+    // Short lines: the hover card does not wrap, and the mini window is 400 px wide.
     public static readonly Dictionary<string, string> SignalInfo = new()
     {
-        ["signal_wire"] = "Wires that touch carry one signal, 0 to 15. An inserter next to a wire only works while it is above 0",
-        ["item_sensor"] = "Sends 15 into the wire in front while the belt behind it carries an item",
-        ["not_gate"] = "Sends 15 forward while the wire behind has no signal, else 0",
-        ["and_gate"] = "Sends the weaker of its two side signals forward",
-        ["or_gate"] = "Sends the stronger of its two side signals forward",
+        ["signal_wire"] = "Touching wires share a signal, 0 to 15.\nAn inserter next to a wire\nonly works while it is above 0",
+        ["item_sensor"] = "Sends 15 into the wire in front\nwhile the belt behind has an item",
+        ["not_gate"] = "Sends 15 forward while the wire\nbehind has no signal, else 0",
+        ["and_gate"] = "Sends the weaker of its two\nside signals forward",
+        ["or_gate"] = "Sends the stronger of its two\nside signals forward",
     };
     public static bool UsesPower(string type) => PowerUse.ContainsKey(BaseOf(type));
     // Tiles per tick for everything that carries items along (x80 = items/s). The self-test runs each one at full load.

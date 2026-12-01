@@ -353,7 +353,7 @@ public sealed partial class Hud : Control
     }
 
     static string UnlockNames(Milestone m) =>
-        string.Join(", ", m.Unlocks.Select(u => Defs.Buildings.TryGetValue(u, out var b) ? b.Name : Defs.Items.TryGetValue(u, out var i) ? i.Name : u == "steel" ? "Steel smelting" : u));
+        string.Join(", ", m.Unlocks.Select(u => Defs.SignalParts.Contains(u) ? "Logic parts" : Defs.Buildings.TryGetValue(u, out var b) ? b.Name : Defs.Items.TryGetValue(u, out var i) ? i.Name : u == "steel" ? "Steel smelting" : u).Distinct());
 
     void UpdateTracker()
     {

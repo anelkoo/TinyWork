@@ -525,7 +525,11 @@ public sealed class World
     readonly List<SignalSource> _sources = new();
     int _signalVersion = -1;
 
-    public int SignalAt(Vector2I t) => At(t) is SignalWire s && _signalOf.TryGetValue(s, out var n) ? n.Value : 0;
+    public int SignalAt(Vector2I t)
+    {
+        EnsureSignals(); // so the view is right after a change made while paused
+        return At(t) is SignalWire s && _signalOf.TryGetValue(s, out var n) ? n.Value : 0;
+    }
 
     // An inserter with no wire next to it always runs; with wires, one of them needs a signal.
     public bool SwitchedOff(Entity e)
@@ -561,15 +565,21 @@ public sealed class World
                     if (At(p.Pos + d) is SignalWire q && _signalOf.TryAdd(q, net)) todo.Push(q);
             }
         }
+        FillSignals();
+    }
+
+    void FillSignals()
+    {
+        foreach (var n in _signalOf.Values) n.Value = 0;
+        foreach (var s in _sources)
+            if (At(s.Front) is SignalWire f) _signalOf[f].Value = Math.Max(_signalOf[f].Value, s.Out);
     }
 
     // First every network takes what its sources worked out last tick, then every source reads the networks again.
     void StepSignals()
     {
         EnsureSignals();
-        foreach (var n in _signalOf.Values) n.Value = 0;
-        foreach (var s in _sources)
-            if (At(s.Front) is SignalWire f) _signalOf[f].Value = Math.Max(_signalOf[f].Value, s.Out);
+        FillSignals();
         foreach (var s in _sources) s.Out = s.Read(this);
     }
 
