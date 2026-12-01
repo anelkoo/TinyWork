@@ -1613,6 +1613,11 @@ public static class SelfTest
             s.Level = level;
             Check(!On(first - 1) && On(first), $"level {level} starts at {first} items");
         }
+        // With a limit the chest refuses more long before 200, so one item at the limit is full.
+        s.Level = 100;
+        chest.Limit = 50;
+        Check(!On(49) && On(50), "a chest at its limit counts as full");
+        chest.Limit = 0;
         s.Level = 25;
         Check(((LevelSensor)w.Place("level_sensor", new(30, 30), 0, config: s.Config)).Level == 25, "a copy keeps the level");
         var loaded = Reload(w);

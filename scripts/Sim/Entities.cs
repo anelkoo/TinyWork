@@ -583,7 +583,8 @@ public sealed class LevelSensor : SignalSource
     // 0..1, or null if there is nothing it can measure behind it.
     public float? Measure(World w) => w.At(Back) switch
     {
-        Chest c => c.Count / (float)Chest.Cap,
+        // With a limit it refuses items long before Cap, so the fullest item counts too.
+        Chest c => Math.Min(1, Math.Max(c.Count / (float)Chest.Cap, c.Limit > 0 ? c.Inv.Values.DefaultIfEmpty().Max() / (float)c.Limit : 0)),
         // Pumps creep up on the cap in fractions, so half a unit short counts as full.
         Pipe when w.FluidNetAt(Back, Pos) is { Cap: > 0 } n => n.Amount >= n.Cap - 0.5f ? 1 : n.Amount / n.Cap,
         Furnace f => Math.Min(1, f.OutN / (float)Furnace.Cap),

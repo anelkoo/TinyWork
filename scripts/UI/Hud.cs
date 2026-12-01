@@ -872,7 +872,7 @@ public sealed partial class Hud : Control
             levels.AddChild(b);
         }
         body.AddChild(levels);
-        var help = Ui.MakeLabel("Reads chests, pipes and tanks, the output of furnaces, assemblers and refineries, generator fuel and accumulators. For the opposite, run its wire into the back of a NOT gate.", 12, Ui.Muted);
+        var help = Ui.MakeLabel("A chest with a limit is full once one item reaches it. Reads chests, pipes and tanks, the output of furnaces, assemblers and refineries, generator fuel and accumulators. For the opposite, run its wire into the back of a NOT gate.", 12, Ui.Muted);
         help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(help);
     }
