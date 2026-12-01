@@ -94,6 +94,10 @@ public sealed partial class Hud
             case SignalWire:
                 lines.Add($"Signal {W.SignalAt(e.Pos)} of {Defs.MaxSignal}");
                 break;
+            case SignalLamp:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add($"Signal {W.SignalNear(e.Pos)} of {Defs.MaxSignal}");
+                break;
             case SignalSource sig:
                 lines.Add(Defs.SignalInfo[e.Type]);
                 lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire ? "" : ": no wire in front"));

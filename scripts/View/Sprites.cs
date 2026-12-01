@@ -160,12 +160,19 @@ public static class Sprites
         Icons["tank"] = PaintTank().Tex();
         Icons["signal_wire"] = PaintSignalWire().Tex();
         Icons["item_sensor"] = PaintSensor().Tex();
-        foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010") }) // ! A O
+        foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010"), ("xor_gate", "101,101,010,101,101") }) // ! A O X
         {
             GateFaces[type] = PaintGate(letter, false).Tex();
             Icons[type] = PaintGate(letter, true).Tex();
         }
         GateArrow = PaintGateArrow(new Canvas(T, T)).Tex();
+        // Levers and buttons: the same upright base under their live-drawn handle or cap.
+        foreach (var type in new[] { "lever", "button" })
+        {
+            GateFaces[type] = PaintSwitch(type, false).Tex();
+            Icons[type] = PaintSwitch(type, true).Tex();
+        }
+        Icons["signal_lamp"] = PaintSignalLamp().Tex();
         Icons["accumulator"] = PaintAccumulator().Tex();
         // A higher tier without its own art is its base with one pip per tier in the top-left corner.
         foreach (var f in Defs.TierFamilies)
@@ -264,6 +271,27 @@ public static class Sprites
     // In the world the letter stays upright and only the arrow turns.
     public static readonly Dictionary<string, ImageTexture> GateFaces = new();
     public static ImageTexture GateArrow;
+
+    static Canvas PaintSwitch(string type, bool icon)
+    {
+        var c = new Canvas(T, T);
+        c.Box(2, 2, 12, 12, MetalDark, Ink);
+        if (type == "lever") c.Box(4, 9, 8, 3, Metal, Ink);
+        if (!icon) return c;
+        if (type == "lever") { c.R(7, 5, 2, 5, Ink); c.R(5, 3, 4, 3, new Color("ff5a4a")); }
+        else { c.R(4, 4, 8, 8, Ink); c.R(5, 5, 6, 6, new Color("ff5a4a")); }
+        return PaintGateArrow(c);
+    }
+
+    // A dim bulb on a socket; the light is drawn live.
+    static Canvas PaintSignalLamp()
+    {
+        var c = new Canvas(T, T);
+        c.Box(4, 11, 8, 4, MetalDark, Ink);
+        c.Box(3, 2, 10, 10, new Color("8a7650"), Ink);
+        c.R(5, 4, 2, 2, new Color("c9b98a"));
+        return c;
+    }
 
     static Canvas PaintGateArrow(Canvas c)
     {

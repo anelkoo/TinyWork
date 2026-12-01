@@ -73,6 +73,7 @@ public static class SelfTest
         Test("upgrade everything: best unlocked tier, one price, one undo; too little material changes nothing", UpgradeEverything);
         Test("signal gates follow their truth tables, one tick per step", SignalGates);
         Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
+        Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1422,7 +1423,7 @@ public static class SelfTest
         w.Place("signal_wire", front, 0);
         var inserter = (Inserter)w.Place("inserter", new(12, 10), 0);
         void Run() { for (int i = 0; i < 4; i++) w.Step(); }
-        foreach (var (type, want) in new[] { ("and_gate", new[] { 0, 0, 0, 15 }), ("or_gate", new[] { 0, 15, 15, 15 }) })
+        foreach (var (type, want) in new[] { ("and_gate", new[] { 0, 0, 0, 15 }), ("or_gate", new[] { 0, 15, 15, 15 }), ("xor_gate", new[] { 0, 15, 15, 0 }) })
             for (int bits = 0; bits < 4; bits++)
             {
                 foreach (var t in new[] { left, right, new Vector2I(10, 8), new Vector2I(10, 12), new Vector2I(10, 10) }) w.Remove(t);
@@ -1484,6 +1485,38 @@ public static class SelfTest
             w.Step(); back.Step();
             Check(w.SignalAt(new(21, 20)) == back.SignalAt(new(21, 20)), $"loaded loop differs after {i + 1} ticks");
         }
+    }
+
+    static void Switches()
+    {
+        var w = Sandbox();
+        var lever = (Switch)w.Place("lever", new(10, 10), 0);
+        w.Place("signal_wire", new(11, 10), 0);
+        var lamp = w.Place("signal_lamp", new(12, 10), 0);
+        void Run(World x, int n) { for (int i = 0; i < n; i++) x.Step(); }
+        Run(w, 5);
+        Check(w.SignalNear(lamp.Pos) == 0, "an untouched lever is off");
+        lever.Press();
+        Run(w, 60);
+        Check(w.SignalNear(lamp.Pos) == 15, "a lever stays on");
+        var back = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        Run(back, 2);
+        Check(back.SignalNear(lamp.Pos) == 15 && ((Switch)back.At(new(10, 10))).On, "a lever is still on after loading");
+        Check(((Switch)w.Place("lever", new(30, 30), 0, config: lever.Config)).On, "a copied lever keeps its position");
+        lever.Press();
+        Run(w, 3);
+        Check(w.SignalNear(lamp.Pos) == 0, "a second click switches it off");
+
+        w.Remove(new(10, 10));
+        var button = (Switch)w.Place("button", new(10, 10), 0);
+        button.Press();
+        int on = 0;
+        for (int i = 0; i < 60; i++) { w.Step(); if (w.SignalNear(lamp.Pos) > 0) on++; }
+        Check(on == Defs.ButtonTicks && !button.On, $"a button pulses for {Defs.ButtonTicks} ticks, got {on}");
+        button.Press();
+        Run(w, 5);
+        var half = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        Check(((Switch)half.At(new(10, 10))).Left == button.Left && button.Left > 0, "a pressed button keeps its time through a save");
     }
 
     // Pass "--legacy <dir>" with copies of real saves to check they still load (never the live save folder).

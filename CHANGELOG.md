@@ -4,13 +4,16 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
-- Logic system, first part (#9), unlocked with milestone 3. It's optional: nothing needs it.
+- Logic system (#9), unlocked with milestone 3. It's optional: nothing needs it.
   - Signals go from 0 to 15 and run through Signal Wire. Only wires that touch are connected.
   - The Item Sensor sends 15 into the wire in front while the belt behind it carries an item.
   - Gates send into the wire in front. NOT reads the wire behind and sends 15 when it has no signal, else 0. AND and OR read the wires on both sides and send the weaker or the stronger signal.
+  - You work a Lever or a Button by clicking it with nothing selected. A lever stays on until the next click, a button sends 15 for one second.
+  - XOR sends the signal of one side forward only while the other side has none.
+  - The Signal Lamp lights up while a wire next to it has a signal.
   - An inserter next to a signal wire only works while the signal is above 0. Inserters without a wire work as before.
   - Each gate or sensor takes one tick (1/20 s) to pass a change on, so loops are safe: a NOT gate feeding itself just blinks.
-  - All five parts share one hotbar slot. Tab switches between them.
+  - All logic parts share one hotbar slot. Tab switches between them.
 - The game download no longer includes developer analysis files it never used.
 
 ## v0.1.6 Beta (2026-11-30)

@@ -553,6 +553,15 @@ public sealed partial class WorldView : Node2D
                 case SignalWire:
                     DrawSignalWire(e, c);
                     break;
+                case SignalLamp:
+                    Sprite(Sprites.Icons["signal_lamp"], c, 0, sq);
+                    int lit = W.SignalNear(e.Pos);
+                    if (lit > 0)
+                    {
+                        DrawCircle(c, 8, Sprites.Glow with { A = 0.25f });
+                        DrawCircle(c, 4, Sprites.Spark);
+                    }
+                    break;
                 case SignalSource src:
                     if (Sprites.GateFaces.TryGetValue(e.Type, out var face))
                     {
@@ -560,6 +569,7 @@ public sealed partial class WorldView : Node2D
                         Sprite(Sprites.GateArrow, c, Angle(e.Rot), sq);
                     }
                     else Sprite(Sprites.Icons[e.Type], c, Angle(e.Rot), sq);
+                    if (src is Switch sw) DrawSwitch(sw, c);
                     DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
                     break;
                 case Splitter sp:
@@ -917,12 +927,28 @@ public sealed partial class WorldView : Node2D
 
     static Color SignalColor(int value) => value == 0 ? new Color("6a2a30") : new Color("a83038").Lerp(new Color("ff5a4a"), value / (float)Defs.MaxSignal);
 
+    // The lever leans up when off and down when on; the button's cap shrinks and lights up while pressed.
+    void DrawSwitch(Switch sw, Vector2 c)
+    {
+        if (sw.Type == "button")
+        {
+            float half = sw.On ? 2 : 3;
+            DrawRect(new Rect2(c - Vector2.One * (half + 1), Vector2.One * (half + 1) * 2), Sprites.Ink);
+            DrawRect(new Rect2(c - Vector2.One * half, Vector2.One * half * 2), SignalColor(sw.On ? Defs.MaxSignal : 0));
+            return;
+        }
+        var tip = c + new Vector2(sw.On ? 3 : -3, -4);
+        DrawLine(c + new Vector2(0, 2), tip, Sprites.Ink, 3);
+        DrawLine(c + new Vector2(0, 2), tip, Sprites.Metal, 1);
+        DrawRect(new Rect2(tip - Vector2.One * 2, Vector2.One * 4), SignalColor(sw.On ? Defs.MaxSignal : 0));
+    }
+
     // A thin red line to every neighbour it connects to or serves, brighter the stronger the signal.
     void DrawSignalWire(Entity wire, Vector2 c)
     {
         var col = SignalColor(W.SignalAt(wire.Pos));
         foreach (var d in Entity.Dirs)
-            if (W.At(wire.Pos + d) is SignalWire or SignalSource or Inserter)
+            if (W.At(wire.Pos + d) is SignalWire or SignalSource or SignalLamp or Inserter)
             {
                 var end = c + (Vector2)d * (T / 2f);
                 DrawLine(c, end, Sprites.Ink, 4);
@@ -932,7 +958,7 @@ public sealed partial class WorldView : Node2D
         DrawRect(new Rect2(c - Vector2.One * 2, Vector2.One * 4), col);
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate";
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "lever" or "button";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

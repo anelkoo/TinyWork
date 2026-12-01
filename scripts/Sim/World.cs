@@ -531,6 +531,8 @@ public sealed class World
         return At(t) is SignalWire s && _signalOf.TryGetValue(s, out var n) ? n.Value : 0;
     }
 
+    public int SignalNear(Vector2I t) => Entity.Dirs.Max(d => SignalAt(t + d));
+
     // An inserter with no wire next to it always runs; with wires, one of them needs a signal.
     public bool SwitchedOff(Entity e)
     {

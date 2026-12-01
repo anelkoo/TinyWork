@@ -509,6 +509,7 @@ public sealed partial class Hud : Control
         switch (e)
         {
             case Hub: OpenHub(SellTab); break;
+            case Switch sw: sw.Press(); break;
             case Outpost o: OpenOutpost(o); break;
             case Assembler a: OpenRecipePicker(a); break;
             case Inserter i: OpenFilterPicker(i); break;
