@@ -1636,6 +1636,21 @@ public static class SelfTest
             if (loaded.SignalAt(new(15, 20)) > 0) { on++; if (first < 0) first = i; }
         }
         Check(on == Defs.ButtonTicks && first > Defs.DelayTicks, $"two delays in a row add up, pulse {on} ticks, first after {first}");
+
+        // A clock: NOT -> wire -> delay -> wire back round into the NOT's back.
+        var c = Sandbox();
+        c.Place("not_gate", new(10, 10), 0);
+        c.Place("delay", new(10, 12), 2);
+        foreach (var t in new Vector2I[] { new(11, 10), new(11, 11), new(11, 12), new(9, 12), new(9, 11), new(9, 10) }) c.Place("signal_wire", t, 0);
+        var runs = new List<int>();
+        bool lit = false;
+        for (int i = 0, since = 0; i < 400; i++, since++)
+        {
+            c.Step();
+            if (c.SignalAt(new(11, 10)) > 0 == lit) continue;
+            lit = !lit; runs.Add(since); since = 0;
+        }
+        Check(runs.Count > 10 && runs.Skip(1).All(n => n == Defs.DelayTicks + 1), $"NOT plus delay blinks evenly, {Defs.DelayTicks + 1} ticks each way: {string.Join(",", runs)}");
     }
 
     static void Latches()
