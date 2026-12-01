@@ -50,6 +50,7 @@ public abstract class Entity
         "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" => new Gate(),
         "delay" => new Delay(),
         "level_sensor" => new LevelSensor(),
+        "hub_sensor" => new HubSensor(),
         "lever" or "button" => new Switch(),
         "signal_lamp" => new SignalLamp(),
         "splitter" => new Splitter(),
@@ -598,6 +599,29 @@ public sealed class LevelSensor : SignalSource
     public override string Config { get => Level.ToString(); set { if (int.TryParse(value, out var n) && Array.IndexOf(Defs.FillLevels, n) >= 0) Level = n; } }
     public override void Save(EntityData d) { base.Save(d); d.An = Level; }
     public override void Load(EntityData d) { base.Load(d); Level = Array.IndexOf(Defs.FillLevels, d.An) >= 0 ? d.An : 100; }
+}
+
+// Watches the central storage: sends while it holds at least Amount of Item. It can stand anywhere.
+public sealed class HubSensor : SignalSource
+{
+    public string Item; // null until picked: sends nothing
+    public int Amount = 100;
+
+    public override int Read(World w) => Item != null && w.Storage.GetValueOrDefault(Item) >= Amount ? Defs.MaxSignal : 0;
+
+    public override string Config
+    {
+        get => $"{Item}|{Amount}";
+        set
+        {
+            if (value?.Split('|') is not [var item, var amount]) return;
+            Item = Defs.Items.ContainsKey(item) ? item : null;
+            if (int.TryParse(amount, out var n) && Array.IndexOf(Defs.HubAmounts, n) >= 0) Amount = n;
+        }
+    }
+
+    public override void Save(EntityData d) { base.Save(d); d.A = Config; }
+    public override void Load(EntityData d) { base.Load(d); Config = d.A; }
 }
 
 // NOT reads the wire behind. The others read both sides: AND the weaker, OR the stronger,

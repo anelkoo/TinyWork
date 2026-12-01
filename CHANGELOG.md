@@ -8,6 +8,7 @@ Everything that changed since the last release goes under "Unreleased". A new re
   - Signals go from 0 to 15 and run through Signal Wire. Only wires that touch are connected.
   - The Item Sensor sends 15 into the wire in front while the belt behind it carries an item.
   - The Fill Sensor reads the building behind it: chests, pipes and tanks, the output of furnaces, assemblers and refineries, generator fuel and accumulators. Click it to pick when it sends 15: not empty, at least 25%, 50% or 75% full, or full (the default). A machine counts as full once its next batch no longer fits, a chest with a limit once one item reaches it.
+  - The Hub Sensor can stand anywhere and sends 15 while storage holds at least 10, 100, 1000 or 10000 of one item or fluid. Click it to pick both.
   - Gates send into the wire in front. NOT reads the wire behind and sends 15 when it has no signal, else 0. AND and OR read the wires on both sides and send the weaker or the stronger signal.
   - You work a Lever or a Button by clicking it with nothing selected. A lever stays on until the next click, a button sends 15 for one second.
   - XOR sends the signal of one side forward only while the other side has none.

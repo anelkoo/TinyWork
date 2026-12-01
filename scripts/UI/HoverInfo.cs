@@ -103,6 +103,12 @@ public sealed partial class Hud
                 lines.Add(ls.Measure(W) is { } fill ? $"Behind is {fill:P0} full, sends {ls.Out}" : "Nothing to measure behind");
                 if (W.At(ls.Front) is not SignalWire) lines.Add("No wire in front");
                 break;
+            case HubSensor hs:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add(hs.Item == null ? "No item picked yet" : $"Needs {hs.Amount} {N(hs.Item)}");
+                if (hs.Item != null) lines.Add($"Storage has {W.Storage.GetValueOrDefault(hs.Item)}, sends {hs.Out}");
+                if (W.At(hs.Front) is not SignalWire) lines.Add("No wire in front");
+                break;
             case SignalSource sig:
                 lines.Add(Defs.SignalInfo[e.Type]);
                 lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire ? "" : ": no wire in front"));

@@ -570,6 +570,7 @@ public sealed partial class WorldView : Node2D
                     }
                     else Sprite(Sprites.Icons[e.Type], c, Angle(e.Rot), sq);
                     if (src is Switch sw) DrawSwitch(sw, c);
+                    if (src is HubSensor { Item: { } watched }) DrawTextureRect(Sprites.Items[watched], new Rect2(c - Vector2.One * 4, Vector2.One * 8), false);
                     DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
                     break;
                 case Splitter sp:

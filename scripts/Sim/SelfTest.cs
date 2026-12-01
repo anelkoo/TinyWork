@@ -78,6 +78,7 @@ public static class SelfTest
         Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
         Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
         Test("a fill sensor sends from its level on, for chests, tanks, machines, generators and accumulators; the level survives copy and save", FillSensor);
+        Test("a Hub sensor sends while storage holds enough of its item; the setting survives copy and save", HubSensorWorks);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1650,6 +1651,34 @@ public static class SelfTest
         for (int i = 0; i < 2100; i++) w.Step();
         Check(gauge.Measure(w) == 1 && gauge.Out == 15, $"a pumped-up tank counts as full, got {gauge.Measure(w)}");
         Check(((LevelSensor)w.Place("level_sensor", new(50, 50), 0)).Measure(w) == null, "nothing behind: nothing to measure");
+    }
+
+    static void HubSensorWorks()
+    {
+        var w = Sandbox();
+        var s = (HubSensor)w.Place("hub_sensor", new(10, 10), 0);
+        w.Place("signal_wire", new(11, 10), 0);
+        bool On() { w.Step(); w.Step(); return w.SignalAt(new(11, 10)) == 15; }
+        Check(!On(), "without an item it sends nothing");
+        foreach (var item in new[] { "gear", "water" })
+            foreach (int amount in Defs.HubAmounts)
+            {
+                s.Item = item;
+                s.Amount = amount;
+                w.Storage[item] = amount - 1;
+                Check(!On(), $"{amount - 1} {item} is not enough for {amount}");
+                w.Storage[item] = amount;
+                Check(On(), $"{amount} {item} is enough");
+            }
+        s.Item = "gear";
+        s.Amount = 1000;
+        var copy = (HubSensor)w.Place("hub_sensor", new(30, 30), 0, config: s.Config);
+        Check(copy.Item == "gear" && copy.Amount == 1000, "a copy keeps item and amount");
+        var loaded = (HubSensor)Reload(w).At(new(10, 10));
+        Check(loaded.Item == "gear" && loaded.Amount == 1000, "item and amount survive a save");
+        s.Item = null;
+        var blank = (HubSensor)Reload(w).At(new(10, 10));
+        Check(blank.Item == null && blank.Amount == 1000, "no item survives a save too");
     }
 
     static void Delays()

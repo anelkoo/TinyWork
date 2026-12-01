@@ -511,6 +511,7 @@ public sealed partial class Hud : Control
             case Hub: OpenHub(SellTab); break;
             case Switch sw: sw.Press(); break;
             case LevelSensor ls: OpenLevelSensor(ls); break;
+            case HubSensor hs: OpenHubSensor(hs); break;
             case Outpost o: OpenOutpost(o); break;
             case Assembler a: OpenRecipePicker(a); break;
             case Inserter i: OpenFilterPicker(i); break;
@@ -770,7 +771,7 @@ public sealed partial class Hud : Control
         PickItem("Inserter filter", "Only pick up this item. Without a filter it takes anything the target accepts.", ins.Filter, true, id => W.SetFilter(ins, id));
 
     // A grid of every item; allowNone adds a "No filter" button that sets null.
-    void PickItem(string title, string infoText, string current, bool allowNone, Action<string> set)
+    void PickItem(string title, string infoText, string current, bool allowNone, Action<string> set, bool fluids = false)
     {
         var body = OpenPanel(title, 460);
         var info = Ui.MakeLabel(infoText, 13, Ui.Muted);
@@ -784,7 +785,7 @@ public sealed partial class Hud : Control
         }
         var grid = new GridContainer { Columns = _mini ? 5 : 8 };
         body.AddChild(grid);
-        foreach (var (id, def) in Defs.Items.Where(x => !x.Value.Fluid))
+        foreach (var (id, def) in Defs.Items.Where(x => fluids || !x.Value.Fluid))
         {
             var b = new Button { Icon = Sprites.Items[id], ExpandIcon = true, CustomMinimumSize = new Vector2(40, 40), TooltipText = def.Name };
             b.AddThemeConstantOverride("icon_max_width", 22);
@@ -873,6 +874,32 @@ public sealed partial class Hud : Control
         }
         body.AddChild(levels);
         var help = Ui.MakeLabel("A chest with a limit is full once one item reaches it. Reads chests, pipes and tanks, the output of furnaces, assemblers and refineries, generator fuel and accumulators. For the opposite, run its wire into the back of a NOT gate.", 12, Ui.Muted);
+        help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(help);
+    }
+
+    void OpenHubSensor(HubSensor s)
+    {
+        Label now = null;
+        var body = OpenPanel("Hub Sensor", 380, () => now.Text = s.Item == null ? "Pick an item to watch" : $"Storage has {W.Storage.GetValueOrDefault(s.Item)}");
+        now = Ui.MakeLabel("", 14, Ui.Muted);
+        body.AddChild(now);
+        // Deferred: the picker closes itself after handing over the item.
+        var item = Ui.MakeButton(s.Item == null ? "Pick item" : Defs.Items[s.Item].Name, () => PickItem("Hub Sensor: item", "The sensor counts this item in storage.", s.Item, false,
+            id => { s.Item = id; Callable.From(() => OpenHubSensor(s)).CallDeferred(); }, fluids: true), Sfx);
+        if (s.Item != null) item.Icon = Sprites.Items[s.Item];
+        item.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        body.AddChild(item);
+        body.AddChild(Ui.MakeLabel("Send a signal when storage has at least", 13, Ui.Muted));
+        var amounts = new HFlowContainer(); // wraps in the mini window
+        foreach (int n in Defs.HubAmounts)
+        {
+            var b = Ui.MakeButton(n.ToString(), () => { s.Amount = n; ClosePanel(); OpenHubSensor(s); }, Sfx);
+            if (s.Amount == n) b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.BtnHover, Ui.Accent, 3));
+            amounts.AddChild(b);
+        }
+        body.AddChild(amounts);
+        var help = Ui.MakeLabel("It works anywhere on the map. For \"less than\", run its wire into the back of a NOT gate.", 12, Ui.Muted);
         help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(help);
     }
