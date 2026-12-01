@@ -77,6 +77,7 @@ public static class SelfTest
         Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
         Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
         Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
+        Test("a fill sensor sends from its level on, for chests, tanks, machines, generators and accumulators; the level survives copy and save", FillSensor);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1592,6 +1593,59 @@ public static class SelfTest
     }
 
     static World Reload(World w) => World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+
+    static void FillSensor()
+    {
+        var w = Sandbox();
+        var chest = (Chest)w.Place("chest", new(10, 10), 0);
+        var s = (LevelSensor)w.Place("level_sensor", new(11, 10), 0);
+        w.Place("signal_wire", new(12, 10), 0);
+        bool On(int items)
+        {
+            chest.Inv.Clear();
+            if (items > 0) chest.Inv["gear"] = items;
+            w.Step(); w.Step();
+            return w.SignalAt(new(12, 10)) == 15;
+        }
+        Check(s.Level == 100 && !On(199) && On(200), "a new sensor means full");
+        foreach (var (level, first) in new[] { (0, 1), (25, 50), (50, 100), (75, 150), (100, 200) })
+        {
+            s.Level = level;
+            Check(!On(first - 1) && On(first), $"level {level} starts at {first} items");
+        }
+        s.Level = 25;
+        Check(((LevelSensor)w.Place("level_sensor", new(30, 30), 0, config: s.Config)).Level == 25, "a copy keeps the level");
+        var loaded = Reload(w);
+        Check(((LevelSensor)loaded.At(new(11, 10))).Level == 25, "the level survives a save");
+        s.Level = 0;
+        Check(((LevelSensor)Reload(w).At(new(11, 10))).Level == 0, "Not empty survives a save");
+
+        // Everything else it can read, each just below and at full.
+        float? Of(Entity target)
+        {
+            var sensor = (LevelSensor)w.Place("level_sensor", target.Pos + Vector2I.Right, 0);
+            return sensor.Measure(w);
+        }
+        var furnace = (Furnace)w.Place("furnace", new(10, 20), 0);
+        furnace.Out = "iron_plate"; furnace.OutN = 5;
+        Check(Of(furnace) == 0.5f, "furnace output half full");
+        var asm = (Assembler)w.Place("assembler", new(10, 22), 0, config: "gear_bulk"); // two per batch, room for ten
+        asm.OutN = 9;
+        Check(Of(asm) == 1, "an assembler is full once the next batch no longer fits");
+        var gen = (Generator)w.Place("generator", new(10, 24), 0);
+        gen.Fuel = Generator.FuelCap;
+        Check(Of(gen) == 1, "generator full of coal");
+        var acc = (Accumulator)w.Place("accumulator", new(10, 26), 0);
+        acc.Stored = Defs.AccumulatorKJ / 4;
+        Check(Of(acc) == 0.25f, "accumulator a quarter full");
+        var tank = (Pipe)w.Place("tank", new(10, 28), 0);
+        var gauge = (LevelSensor)w.Place("level_sensor", new(11, 28), 0);
+        Check(gauge.Measure(w) == 0 && gauge.Read(w) == 0, "an empty tank");
+        w.Place("pump", new(9, 28), 0);
+        for (int i = 0; i < 2100; i++) w.Step();
+        Check(gauge.Measure(w) == 1 && gauge.Out == 15, $"a pumped-up tank counts as full, got {gauge.Measure(w)}");
+        Check(((LevelSensor)w.Place("level_sensor", new(50, 50), 0)).Measure(w) == null, "nothing behind: nothing to measure");
+    }
 
     static void Delays()
     {

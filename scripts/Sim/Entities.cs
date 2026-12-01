@@ -49,6 +49,7 @@ public abstract class Entity
         "item_sensor" => new ItemSensor(),
         "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" => new Gate(),
         "delay" => new Delay(),
+        "level_sensor" => new LevelSensor(),
         "lever" or "button" => new Switch(),
         "signal_lamp" => new SignalLamp(),
         "splitter" => new Splitter(),
@@ -293,6 +294,8 @@ public class Assembler : Entity
     public float Progress;
 
     public Recipe Recipe => RecipeId == null ? null : Defs.RecipeById(RecipeId);
+    // Full as soon as the next batch no longer fits, whatever the batch size.
+    public float OutFill => Recipe is not { } r ? 0 : OutN + r.OutCount > OutCap ? 1 : OutN / (float)OutCap;
     public override string Config { get => RecipeId; set => RecipeId = Defs.RecipeById(value)?.Machine == Defs.BaseOf(Type) ? value : null; }
 
     public override bool CanAccept(World w, string item, Vector2I from)
@@ -570,6 +573,31 @@ public sealed class Switch : SignalSource
 
 // Shows whether a wire next to it has a signal.
 public sealed class SignalLamp : Entity { }
+
+// How full the building behind is: a chest, a pipe or tank network, a machine's output, a generator's fuel or an
+// accumulator. Sends once that reaches Level percent (0: anything at all).
+public sealed class LevelSensor : SignalSource
+{
+    public int Level = 100;
+
+    // 0..1, or null if there is nothing it can measure behind it.
+    public float? Measure(World w) => w.At(Back) switch
+    {
+        Chest c => c.Count / (float)Chest.Cap,
+        // Pumps creep up on the cap in fractions, so half a unit short counts as full.
+        Pipe when w.FluidNetAt(Back, Pos) is { Cap: > 0 } n => n.Amount >= n.Cap - 0.5f ? 1 : n.Amount / n.Cap,
+        Furnace f => Math.Min(1, f.OutN / (float)Furnace.Cap),
+        Assembler a => a.OutFill,
+        Generator g => Math.Max(g.Fuel, g.Cans) / (float)Generator.FuelCap,
+        Accumulator ac => ac.Stored >= Defs.AccumulatorKJ - 0.5f ? 1 : ac.Stored / Defs.AccumulatorKJ,
+        _ => null,
+    };
+
+    public override int Read(World w) => Measure(w) is > 0 and var fill && fill * 100 >= Level - 0.001f ? Defs.MaxSignal : 0;
+    public override string Config { get => Level.ToString(); set { if (int.TryParse(value, out var n) && Array.IndexOf(Defs.FillLevels, n) >= 0) Level = n; } }
+    public override void Save(EntityData d) { base.Save(d); d.An = Level; }
+    public override void Load(EntityData d) { base.Load(d); Level = Array.IndexOf(Defs.FillLevels, d.An) >= 0 ? d.An : 100; }
+}
 
 // NOT reads the wire behind. The others read both sides: AND the weaker, OR the stronger,
 // XOR the one signal if the other side has none. A latch is set from behind and reset from either side (reset wins);

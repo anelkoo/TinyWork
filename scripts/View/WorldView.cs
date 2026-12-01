@@ -970,7 +970,7 @@ public sealed partial class WorldView : Node2D
         DrawRect(new Rect2(c - Vector2.One * 2, Vector2.One * 4), col);
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "delay" or "latch" or "lever" or "button";
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "delay" or "latch" or "lever" or "button";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

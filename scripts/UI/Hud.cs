@@ -510,6 +510,7 @@ public sealed partial class Hud : Control
         {
             case Hub: OpenHub(SellTab); break;
             case Switch sw: sw.Press(); break;
+            case LevelSensor ls: OpenLevelSensor(ls); break;
             case Outpost o: OpenOutpost(o); break;
             case Assembler a: OpenRecipePicker(a); break;
             case Inserter i: OpenFilterPicker(i); break;
@@ -854,6 +855,26 @@ public sealed partial class Hud : Control
         body.AddChild(Ui.MakeLabel("Limit per item", 13, Ui.Muted));
         body.AddChild(limits);
         body.AddChild(Ui.MakeLabel("Inserters fill and empty chests. With a limit it takes no more of an item once it holds that many.", 12, Ui.Muted));
+    }
+
+    void OpenLevelSensor(LevelSensor s)
+    {
+        Label now = null;
+        var body = OpenPanel("Fill Sensor", 380, () => now.Text = s.Measure(W) is { } fill ? $"The building behind is {fill:P0} full" : "Nothing to measure behind");
+        now = Ui.MakeLabel("", 14, Ui.Muted);
+        body.AddChild(now);
+        body.AddChild(Ui.MakeLabel("Send a signal when it is at least", 13, Ui.Muted));
+        var levels = new HFlowContainer(); // wraps in the mini window
+        foreach (int n in Defs.FillLevels)
+        {
+            var b = Ui.MakeButton(Defs.FillLevelName(n), () => { s.Level = n; ClosePanel(); OpenLevelSensor(s); }, Sfx);
+            if (s.Level == n) b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.BtnHover, Ui.Accent, 3));
+            levels.AddChild(b);
+        }
+        body.AddChild(levels);
+        var help = Ui.MakeLabel("Reads chests, pipes and tanks, the output of furnaces, assemblers and refineries, generator fuel and accumulators. For the opposite, run its wire into the back of a NOT gate.", 12, Ui.Muted);
+        help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(help);
     }
 
     CheckButton FluidSwitch(Dropoff d)

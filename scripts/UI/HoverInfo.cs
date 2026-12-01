@@ -97,6 +97,12 @@ public sealed partial class Hud
                 lines.Add(Defs.SignalInfo[e.Type]);
                 lines.Add($"Signal {W.SignalNear(e.Pos)} of {Defs.MaxSignal}");
                 break;
+            case LevelSensor ls:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add($"Set to: {Defs.FillLevelName(ls.Level)}");
+                lines.Add(ls.Measure(W) is { } fill ? $"Behind is {fill:P0} full, sends {ls.Out}" : "Nothing to measure behind");
+                if (W.At(ls.Front) is not SignalWire) lines.Add("No wire in front");
+                break;
             case SignalSource sig:
                 lines.Add(Defs.SignalInfo[e.Type]);
                 lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire ? "" : ": no wire in front"));
