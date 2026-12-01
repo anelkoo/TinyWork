@@ -71,6 +71,8 @@ public static class SelfTest
         Test("Mk2 and Mk3 machines work two and three times as fast", MachineTiers);
         Test("a better tier goes straight onto the old one, refunds it, keeps the recipe; undo swaps back", UpgradeInPlace);
         Test("upgrade everything: best unlocked tier, one price, one undo; too little material changes nothing", UpgradeEverything);
+        Test("signal gates follow their truth tables, one tick per step", SignalGates);
+        Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
         Test("a broken save file falls back to its backup; each save keeps the one before", SaveBackup);
         GD.Print(_fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({_fails})");
         return _fails;
@@ -1410,6 +1412,78 @@ public static class SelfTest
         foreach (var u in Defs.Upgrades) Check(Defs.UpgradeCost(u, u.Max - 1) > 0, $"{u.Id} top level cost overflows");
         var deals = Array.Find(Defs.Upgrades, x => x.Id == "sell_price");
         Check(Defs.UpgradeCost(deals, 9) == 150L << 9 && Defs.UpgradeCost(deals, 11) > Defs.UpgradeCost(deals, 10) && Defs.UpgradeCost(deals, 5000) > 0, "Better Deals keeps getting dearer without overflowing");
+    }
+
+    static void SignalGates()
+    {
+        var w = Sandbox();
+        // One gate in the middle, facing right. Its inputs are fed by NOT gates: an empty back gives 15, a fed back 0.
+        var left = new Vector2I(10, 9); var right = new Vector2I(10, 11); var back = new Vector2I(9, 10); var front = new Vector2I(11, 10);
+        w.Place("signal_wire", front, 0);
+        var inserter = (Inserter)w.Place("inserter", new(12, 10), 0);
+        void Run() { for (int i = 0; i < 4; i++) w.Step(); }
+        foreach (var (type, want) in new[] { ("and_gate", new[] { 0, 0, 0, 15 }), ("or_gate", new[] { 0, 15, 15, 15 }) })
+            for (int bits = 0; bits < 4; bits++)
+            {
+                foreach (var t in new[] { left, right, new Vector2I(10, 8), new Vector2I(10, 12), new Vector2I(10, 10) }) w.Remove(t);
+                w.Place("signal_wire", left, 0); w.Place("signal_wire", right, 0);
+                if ((bits & 1) != 0) w.Place("not_gate", new(10, 8), 1); // points down into the left wire
+                if ((bits & 2) != 0) w.Place("not_gate", new(10, 12), 3); // points up into the right wire
+                w.Place(type, new(10, 10), 0);
+                Run();
+                Check(w.SignalAt(front) == want[bits], $"{type} with inputs {bits} gave {w.SignalAt(front)}, want {want[bits]}");
+                Check(w.SwitchedOff(inserter) == (want[bits] == 0), $"{type} with inputs {bits}: wrong inserter state");
+            }
+        foreach (var t in new[] { left, right, new Vector2I(10, 8), new Vector2I(10, 12), new Vector2I(10, 10) }) w.Remove(t);
+        w.Place("not_gate", new(10, 10), 0);
+        Run();
+        Check(w.SignalAt(front) == 15, "NOT with nothing behind sends 15");
+        w.Place("signal_wire", back, 0);
+        w.Place("not_gate", new(8, 10), 0);
+        Run();
+        Check(w.SignalAt(back) == 15 && w.SignalAt(front) == 0, "NOT with a signal behind sends 0");
+
+        var s = Sandbox();
+        var belt = (Belt)s.Place("belt", new(10, 10), 1);
+        s.Place("item_sensor", new(11, 10), 0);
+        s.Place("signal_wire", new(12, 10), 0);
+        s.Step(); s.Step();
+        Check(s.SignalAt(new(12, 10)) == 0, "sensor on an empty belt sends nothing");
+        belt.Accept(s, "iron_ore", new(10, 9));
+        s.Step(); s.Step();
+        Check(s.SignalAt(new(12, 10)) == 15, "sensor sees the item on the belt");
+    }
+
+    static void SignalSwitch()
+    {
+        var w = Sandbox();
+        var from = (Chest)w.Place("chest", new(10, 10), 0);
+        var arm = (Inserter)w.Place("inserter", new(11, 10), 0);
+        var to = (Chest)w.Place("chest", new(12, 10), 0);
+        from.Inv["gear"] = 50;
+        for (int i = 0; i < 60; i++) w.Step();
+        Check(to.Count > 0 && !w.SwitchedOff(arm), "an inserter without a wire works as before");
+        w.Place("signal_wire", new(11, 11), 0);
+        int moved = to.Count; float at = arm.Arm;
+        for (int i = 0; i < 60; i++) w.Step();
+        Check(to.Count == moved && arm.Arm == at, "a wire without a signal stops the inserter where it is");
+        w.Place("not_gate", new(11, 12), 3); // points up into the wire, nothing behind: always 15
+        for (int i = 0; i < 60; i++) w.Step();
+        Check(to.Count > moved, "the signal starts it again");
+
+        // A NOT gate fed by its own output: the wire goes round from its front to its back.
+        w.Place("not_gate", new(20, 20), 0);
+        foreach (var t in new Vector2I[] { new(21, 20), new(21, 21), new(20, 21), new(19, 21), new(19, 20) }) w.Place("signal_wire", t, 0);
+        int on = 0;
+        for (int i = 0; i < 100; i++) { w.Step(); if (w.SignalAt(new(21, 20)) == 15) on++; }
+        Check(on is > 20 and < 80, $"a NOT loop blinks instead of hanging, on {on} of 100 ticks");
+
+        var back = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        for (int i = 0; i < 25; i++)
+        {
+            w.Step(); back.Step();
+            Check(w.SignalAt(new(21, 20)) == back.SignalAt(new(21, 20)), $"loaded loop differs after {i + 1} ticks");
+        }
     }
 
     // Pass "--legacy <dir>" with copies of real saves to check they still load (never the live save folder).

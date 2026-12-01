@@ -158,6 +158,14 @@ public static class Sprites
         Icons["lab"] = PaintLab().Tex();
         Icons["outpost"] = PaintOutpost().Tex();
         Icons["tank"] = PaintTank().Tex();
+        Icons["signal_wire"] = PaintSignalWire().Tex();
+        Icons["item_sensor"] = PaintSensor().Tex();
+        foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010") }) // ! A O
+        {
+            GateFaces[type] = PaintGate(letter, false).Tex();
+            Icons[type] = PaintGate(letter, true).Tex();
+        }
+        GateArrow = PaintGateArrow(new Canvas(T, T)).Tex();
         Icons["accumulator"] = PaintAccumulator().Tex();
         // A higher tier without its own art is its base with one pip per tier in the top-left corner.
         foreach (var f in Defs.TierFamilies)
@@ -232,6 +240,47 @@ public static class Sprites
         c.Box(12, 19, 8, 11, new Color("6b4a3a"), Ink);
         c.R(9, 13, 3, 4, Ink); c.R(20, 13, 3, 4, Ink);
         return c;
+    }
+
+    static Canvas PaintSignalWire()
+    {
+        var c = new Canvas(T, T);
+        c.R(0, 6, T, 4, Ink); c.R(0, 7, T, 2, new Color("ff5a4a"));
+        c.Box(5, 5, 6, 6, new Color("a83038"), Ink);
+        return c;
+    }
+
+    // An eye looking left at its belt, with the signal leaving to the right.
+    static Canvas PaintSensor()
+    {
+        var c = new Canvas(T, T);
+        c.Box(2, 2, 11, 12, Metal, Ink);
+        c.Box(3, 5, 6, 6, new Color("dfe8f0"), Ink);
+        c.R(4, 7, 2, 2, Ink);
+        c.R(13, 7, 3, 2, new Color("ff5a4a"));
+        return c;
+    }
+
+    // In the world the letter stays upright and only the arrow turns.
+    public static readonly Dictionary<string, ImageTexture> GateFaces = new();
+    public static ImageTexture GateArrow;
+
+    static Canvas PaintGateArrow(Canvas c)
+    {
+        c.R(13, 5, 1, 6, new Color("ff5a4a")); c.R(14, 6, 1, 4, new Color("ff5a4a")); c.R(15, 7, 1, 2, new Color("ff5a4a"));
+        return c;
+    }
+
+    // A chip with its letter (3x5 rows); the icon also has the arrow to the right, where the signal leaves.
+    static Canvas PaintGate(string letter, bool arrow)
+    {
+        var c = new Canvas(T, T);
+        c.Box(2, 2, 12, 12, new Color("4a4f66"), Ink);
+        var rows = letter.Split(',');
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < 3; x++)
+                if (rows[y][x] == '1') c.R(5 + x * 2, 3 + y * 2, 2, 2, Glow);
+        return arrow ? PaintGateArrow(c) : c;
     }
 
     // Research lab: a bench with a glowing flask on it.

@@ -89,6 +89,14 @@ public sealed partial class Hud
             case Inserter ins:
                 lines.Add(ins.Filter == null ? "Takes anything the target accepts" : $"Only takes {N(ins.Filter)}");
                 if (ins.Held != null) lines.Add($"Holding {N(ins.Held)}");
+                if (W.SwitchedOff(ins)) lines.Add("Switched off: no signal on its wire");
+                break;
+            case SignalWire:
+                lines.Add($"Signal {W.SignalAt(e.Pos)} of {Defs.MaxSignal}");
+                break;
+            case SignalSource sig:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire ? "" : ": no wire in front"));
                 break;
             case Miner m:
                 var under = W.OreAt(m.Pos);

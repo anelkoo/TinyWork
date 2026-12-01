@@ -44,6 +44,9 @@ public abstract class Entity
         "crossing" => new Crossing(),
         "generator" => new Generator(),
         "pole" => new Pole(),
+        "signal_wire" => new SignalWire(),
+        "item_sensor" => new ItemSensor(),
+        "not_gate" or "and_gate" or "or_gate" => new Gate(),
         "splitter" => new Splitter(),
         "tunnel" => new Tunnel(),
         "pipe" or "pipe_tunnel" or "tank" => new Pipe(),
@@ -369,6 +372,8 @@ public sealed class Inserter : Entity
     public override void Tick(World w)
     {
         PrevArm = Arm;
+        Working = false;
+        if (w.SwitchedOff(this)) return; // the arm stops where it is
         Working = true;
         float swing = Swing * w.ArmSpeed * w.PowerBoost(this) * Defs.SpeedOf(Type);
         if (Held == null && Arm > 0) { Arm = Mathf.Max(0, Arm - swing); return; }
@@ -505,6 +510,35 @@ public sealed class Generator : Entity
 
 // Links to poles up to Defs.WireRangeOf(type) away and powers machines within Defs.PoleReachOf(type) tiles.
 public sealed class Pole : Entity { }
+
+// Wires that touch form one signal network (World.SignalNet).
+public sealed class SignalWire : Entity { }
+
+// Puts a signal of 0..Defs.MaxSignal into the wire in front. Out is worked out each tick and arrives one tick
+// later (World.StepSignals), so loops can't hang and build order doesn't matter.
+public abstract class SignalSource : Entity
+{
+    public int Out;
+    public abstract int Read(World w);
+    public override void Save(EntityData d) => d.N = Out;
+    public override void Load(EntityData d) => Out = Math.Clamp(d.N, 0, Defs.MaxSignal);
+}
+
+public sealed class ItemSensor : SignalSource
+{
+    public override int Read(World w) => w.At(Back) is Belt { Items.Count: > 0 } ? Defs.MaxSignal : 0;
+}
+
+// NOT reads the wire behind; AND (the weaker) and OR (the stronger) read the wires on both sides.
+public sealed class Gate : SignalSource
+{
+    public override int Read(World w)
+    {
+        if (Type == "not_gate") return w.SignalAt(Back) == 0 ? Defs.MaxSignal : 0;
+        int a = w.SignalAt(Pos + Dirs[(Rot + 1) % 4]), b = w.SignalAt(Pos + Dirs[(Rot + 3) % 4]);
+        return Type == "and_gate" ? Math.Min(a, b) : Math.Max(a, b);
+    }
+}
 
 // Stores free power (solar, lightning) that its network does not use, and gives it back before generators burn fuel.
 public sealed class Accumulator : Entity

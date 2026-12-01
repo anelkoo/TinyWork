@@ -281,7 +281,7 @@ public sealed partial class Hud : Control
     {
         var row = _tierStrip.GetChild<HBoxContainer>(0);
         foreach (var c in row.GetChildren()) { row.RemoveChild(c); c.QueueFree(); }
-        var family = Defs.TiersOf(View.Selected);
+        var family = Defs.SlotOf(View.Selected);
         _tierStrip.Visible = family != null;
         if (family == null) return;
         row.AddThemeConstantOverride("separation", _mini ? 2 : 4);
@@ -296,7 +296,7 @@ public sealed partial class Hud : Control
             b.AddThemeStyleboxOverride("normal", Ui.Box(sel ? Ui.BtnHover : Ui.Btn, sel ? Ui.Accent : Ui.Border, sel ? 3 : 2, 6, SlotPad));
             b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.BtnHover, Ui.Accent with { A = 0.7f }, 2, 6, SlotPad));
             b.AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Accent, Ui.Accent, 2, 6, SlotPad));
-            b.TooltipText = $"{def.Name}  (Tab: next tier)\n{Defs.TierInfo(id)}\n" + (open ? $"Costs {Ui.Cost(def.Cost)}" : $"Unlocks with milestone {Defs.UnlockTier(id)}");
+            b.TooltipText = $"{def.Name}  (Tab: next{(Defs.TiersOf(id) != null ? " tier" : "")})\n{Defs.TierInfo(id)}\n" + (open ? $"Costs {Ui.Cost(def.Cost)}" : $"Unlocks with milestone {Defs.UnlockTier(id)}");
             if (!open) b.Modulate = new Color(1, 1, 1, 0.4f);
             b.Pressed += () => View.PickTier(id);
             Ui.Squishy(b);
@@ -447,8 +447,8 @@ public sealed partial class Hud : Control
                 if (n is Button b && b.HasMeta("id"))
                 {
                     var id = (string)b.GetMeta("id");
-                    var family = Defs.TiersOf(id);
-                    bool sel = id == View.Selected || family != null && family == Defs.TiersOf(View.Selected);
+                    var family = Defs.SlotOf(id);
+                    bool sel = id == View.Selected || family != null && family == Defs.SlotOf(View.Selected);
                     if (family != null) b.Icon = Sprites.Icons[sel ? View.Selected : id]; // a tiered slot shows the tier in hand
                     b.AddThemeStyleboxOverride("normal", Ui.Box(sel ? Ui.BtnHover : Ui.Btn, sel ? Ui.Accent : Ui.Border, sel ? 3 : 2, 6, SlotPad));
                 }
@@ -624,7 +624,7 @@ public sealed partial class Hud : Control
                 b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             }
             b.TooltipText = open ? $"Costs {Ui.Cost(def.Cost)}" : $"Unlocks with milestone {Defs.UnlockTier(id)}";
-            b.Pressed += () => { W.Used("builds", id); View.StopClip(); View.Selected = id; if (Defs.TiersOf(id) != null) S.LastTier[Defs.BaseOf(id)] = id; Sfx.Play("click"); ClosePanel(); };
+            b.Pressed += () => { W.Used("builds", id); View.StopClip(); View.Selected = id; if (Defs.SlotOf(id) is { } slot) S.LastTier[slot[0]] = id; Sfx.Play("click"); ClosePanel(); };
             Ui.Squishy(b);
             return b;
         }

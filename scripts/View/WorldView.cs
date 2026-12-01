@@ -95,9 +95,9 @@ public sealed partial class WorldView : Node2D
             Sfx.Play("error");
             return;
         }
-        var family = Defs.TiersOf(building);
+        var family = Defs.SlotOf(building);
         if (family == null) Selected = Selected == building ? null : building;
-        else if (family == Defs.TiersOf(Selected)) Selected = null; // the slot again puts it away, like any slot
+        else if (family == Defs.SlotOf(Selected)) Selected = null; // the slot again puts it away, like any slot
         else // a tiered slot starts with the tier used last; the strip above the hotbar picks another
         {
             var last = S.LastTier.GetValueOrDefault(family[0]);
@@ -112,13 +112,13 @@ public sealed partial class WorldView : Node2D
         if (!W.IsUnlocked(tier)) { Toast?.Invoke(Defs.LockedWhy(tier)); Sfx.Play("error"); return; }
         StopClip();
         Selected = tier;
-        S.LastTier[Defs.BaseOf(tier)] = tier;
+        S.LastTier[Defs.SlotOf(tier)[0]] = tier;
         Sfx.Play("click");
     }
 
     void NextTier()
     {
-        var tiers = Defs.TiersOf(Selected).Where(W.IsUnlocked).ToList();
+        var tiers = Defs.SlotOf(Selected).Where(W.IsUnlocked).ToList();
         PickTier(tiers[(tiers.IndexOf(Selected) + 1) % tiers.Count]);
     }
 
@@ -130,7 +130,7 @@ public sealed partial class WorldView : Node2D
         if (slot >= 0 && slot < bar.Count) { Select(bar[slot]); return true; }
         switch (k)
         {
-            case Key.Tab when Defs.TiersOf(Selected) != null: NextTier(); return true;
+            case Key.Tab when Defs.SlotOf(Selected) != null: NextTier(); return true;
             case Key.H when (_hub ??= W.Entities.Find(x => x is Hub) as Hub) != null: _camTarget = (Vector2)_hub.Pos * T + Vector2.One * (_hub.Size * T / 2f); return true;
             case Key.R when Pasting: Clip = Clip.Select(p => p.Turned()).ToList(); Sfx.Play("rotate"); return true;
             case Key.R when Selected != null: Rot = (Rot + 1) % 4; Sfx.Play("rotate"); return true;
@@ -550,6 +550,18 @@ public sealed partial class WorldView : Node2D
                 case Pole:
                     Sprite(Sprites.Icons[e.Type], c, 0, sq);
                     break;
+                case SignalWire:
+                    DrawSignalWire(e, c);
+                    break;
+                case SignalSource src:
+                    if (Sprites.GateFaces.TryGetValue(e.Type, out var face))
+                    {
+                        Sprite(face, c, 0, sq);
+                        Sprite(Sprites.GateArrow, c, Angle(e.Rot), sq);
+                    }
+                    else Sprite(Sprites.Icons[e.Type], c, Angle(e.Rot), sq);
+                    DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
+                    break;
                 case Splitter sp:
                     Sprite(Sprites.BeltFrames["belt"][frame], c, Angle(sp.Rot), Vector2.One);
                     foreach (var it in sp.Lane)
@@ -618,9 +630,9 @@ public sealed partial class WorldView : Node2D
                     DrawEyes(hc + new Vector2(0, p * 2));
                     DrawHat(hc + new Vector2(0, p * 2 - 24));
                     break;
-                case ItemSource src:
-                    Sprite(Sprites.Icons["source"], c, Angle(src.Rot), sq);
-                    if (src.Item != null) DrawTexture(Sprites.Items[src.Item], (c - Vector2.One * 4).Round());
+                case ItemSource source:
+                    Sprite(Sprites.Icons["source"], c, Angle(source.Rot), sq);
+                    if (source.Item != null) DrawTexture(Sprites.Items[source.Item], (c - Vector2.One * 4).Round());
                     break;
                 case Solar so:
                     Sprite(Sprites.Icons["solar"], c, 0, sq);
@@ -903,7 +915,24 @@ public sealed partial class WorldView : Node2D
         }
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source";
+    static Color SignalColor(int value) => value == 0 ? new Color("6a2a30") : new Color("a83038").Lerp(new Color("ff5a4a"), value / (float)Defs.MaxSignal);
+
+    // A thin red line to every neighbour it connects to or serves, brighter the stronger the signal.
+    void DrawSignalWire(Entity wire, Vector2 c)
+    {
+        var col = SignalColor(W.SignalAt(wire.Pos));
+        foreach (var d in Entity.Dirs)
+            if (W.At(wire.Pos + d) is SignalWire or SignalSource or Inserter)
+            {
+                var end = c + (Vector2)d * (T / 2f);
+                DrawLine(c, end, Sprites.Ink, 4);
+                DrawLine(c, end, col, 2);
+            }
+        DrawRect(new Rect2(c - Vector2.One * 3, Vector2.One * 6), Sprites.Ink);
+        DrawRect(new Rect2(c - Vector2.One * 2, Vector2.One * 4), col);
+    }
+
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

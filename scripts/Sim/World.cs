@@ -516,6 +516,63 @@ public sealed class World
         }
     }
 
+    // ---------- Signals ----------
+    // Wires that touch form a network. Its value is the strongest signal a sensor or gate facing into it sends.
+
+    public sealed class SignalNet { public int Value; }
+
+    readonly Dictionary<SignalWire, SignalNet> _signalOf = new();
+    readonly List<SignalSource> _sources = new();
+    int _signalVersion = -1;
+
+    public int SignalAt(Vector2I t) => At(t) is SignalWire s && _signalOf.TryGetValue(s, out var n) ? n.Value : 0;
+
+    // An inserter with no wire next to it always runs; with wires, one of them needs a signal.
+    public bool SwitchedOff(Entity e)
+    {
+        bool wired = false;
+        foreach (var d in Entity.Dirs)
+        {
+            if (At(e.Pos + d) is not SignalWire) continue;
+            if (SignalAt(e.Pos + d) > 0) return false;
+            wired = true;
+        }
+        return wired;
+    }
+
+    void EnsureSignals()
+    {
+        if (_signalVersion == Version) return;
+        _signalVersion = Version;
+        _signalOf.Clear();
+        _sources.Clear();
+        _sources.AddRange(Entities.OfType<SignalSource>());
+        foreach (var start in Entities.OfType<SignalWire>())
+        {
+            if (_signalOf.ContainsKey(start)) continue;
+            var net = new SignalNet();
+            var todo = new Stack<SignalWire>();
+            todo.Push(start);
+            _signalOf[start] = net;
+            while (todo.Count > 0)
+            {
+                var p = todo.Pop();
+                foreach (var d in Entity.Dirs)
+                    if (At(p.Pos + d) is SignalWire q && _signalOf.TryAdd(q, net)) todo.Push(q);
+            }
+        }
+    }
+
+    // First every network takes what its sources worked out last tick, then every source reads the networks again.
+    void StepSignals()
+    {
+        EnsureSignals();
+        foreach (var n in _signalOf.Values) n.Value = 0;
+        foreach (var s in _sources)
+            if (At(s.Front) is SignalWire f) _signalOf[f].Value = Math.Max(_signalOf[f].Value, s.Out);
+        foreach (var s in _sources) s.Out = s.Read(this);
+    }
+
     void StepPower()
     {
         EnsureNets();
@@ -622,6 +679,7 @@ public sealed class World
     {
         Tick++;
         EnsureFluids();
+        StepSignals();
         StepPower();
         CarrierPass++;
         foreach (var e in TickOrder())

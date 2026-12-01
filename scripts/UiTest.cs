@@ -71,7 +71,7 @@ public partial class Main
         await Wait(2.5);
         Shot("02_game");
         Check(_world.MilestoneIndex == 1, "milestone 1 reached from the prepared save");
-        int expected = Defs.Buildings.Keys.Count(k => k != "hub" && System.Array.IndexOf(Defs.SandboxOnly, k) < 0 && (Defs.TiersOf(k)?[0] ?? k) == k); // a tier family shares one slot; no Hub, no sandbox tools
+        int expected = Defs.Buildings.Keys.Count(k => k != "hub" && System.Array.IndexOf(Defs.SandboxOnly, k) < 0 && (Defs.SlotOf(k)?[0] ?? k) == k); // a tier family and the signal parts share one slot; no Hub, no sandbox tools
         Check(_view.Hotbar().Count == expected, $"every building is on the hotbar ({_view.Hotbar().Count} of {expected} slots)");
         Key(Godot.Key.Key0);
         await Wait(0.1);
