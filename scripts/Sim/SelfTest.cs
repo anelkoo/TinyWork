@@ -1557,6 +1557,18 @@ public static class SelfTest
             Check(chest.Count > arrived, $"{kind}: the signal starts the line again");
         }
 
+        // Locking one splitter output: stop the belt on it, with the wire two tiles from the splitter.
+        var l = Sandbox();
+        ((ItemSource)l.Place("source", new(8, 10), 0)).Item = "gear";
+        l.Place("belt", new(9, 10), 0);
+        var split = l.Place("splitter", new(10, 10), 0);
+        l.Place("belt", new(11, 10), 0); var ahead = (Chest)l.Place("chest", new(12, 10), 0);
+        l.Place("belt", new(10, 11), 1); l.Place("belt", new(10, 12), 1); var right = (Chest)l.Place("chest", new(10, 13), 0);
+        l.Place("belt", new(10, 9), 3); var left = (Chest)l.Place("chest", new(10, 8), 0);
+        l.Place("signal_wire", new(9, 12), 0); // beside the second right belt only
+        for (int i = 0; i < 300; i++) l.Step();
+        Check(!l.SwitchedOff(split) && right.Count == 0 && ahead.Count > 20 && left.Count > 20, $"a stopped output belt locks that output only: ahead {ahead.Count}, right {right.Count}, left {left.Count}");
+
         var s = Sandbox();
         s.ForcedOre[new(10, 10)] = "iron_ore";
         var miner = (Miner)s.Place("miner", new(10, 10), 0);

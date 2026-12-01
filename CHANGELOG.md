@@ -12,7 +12,7 @@ Everything that changed since the last release goes under "Unreleased". A new re
   - XOR sends the signal of one side forward only while the other side has none.
   - The Signal Lamp lights up while a wire next to it has a signal.
   - Belts, splitters, underground belts, inserters, miners, furnaces, assemblers, refineries and pumps next to a signal wire only work while the signal is above 0. A pause sign shows what is stopped. Without a wire everything works as before.
-  - A stopped belt, splitter or underground belt takes nothing in, so the line before it backs up. A stopped machine keeps its progress and can still be filled and emptied.
+  - A stopped belt, splitter or underground belt takes nothing in, so the line before it backs up. A stopped machine keeps its progress and can still be filled and emptied. To lock one splitter output, stop a belt on it.
   - Each gate or sensor takes one tick (1/20 s) to pass a change on, so loops are safe: a NOT gate feeding itself just blinks.
   - All logic parts share one hotbar slot. Tab switches between them.
 - The game download no longer includes developer analysis files it never used.
