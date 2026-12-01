@@ -48,7 +48,8 @@ public sealed partial class Jumpscare : Control
     }
 
     static string Folder => OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://FramesAndSound")
-        : Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()), "FramesAndSound");
+        // On a Mac the program sits in TinyWorks.app/Contents/MacOS; the folder goes next to the app, so its signature stays intact.
+        : Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()), OS.GetName() == "macOS" ? "../../.." : "", "FramesAndSound");
 
     public static void Show(Sfx sfx, float volume, bool maxDevice = false, string folder = null) // folder: only the UI test passes its own
     {

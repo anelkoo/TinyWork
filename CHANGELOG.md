@@ -4,6 +4,10 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+## v0.1.7 Beta (2026-12-01)
+
+- New: a macOS version for Apple Silicon and Intel. It isn't notarized by Apple and hasn't been tested on a real Mac yet; the README says how to open it.
+- New: a README with all keyboard shortcuts and mouse controls.
 - Logic system (#9), unlocked with milestone 3. It's optional: nothing needs it.
   - Signals go from 0 to 15 and run through Signal Wire. Only wires that touch are connected.
   - The Item Sensor sends 15 into the wire in front while the belt behind it carries an item.

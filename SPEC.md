@@ -1,6 +1,6 @@
 # Tiny Works: spec
 
-A relaxing, peaceful factory-builder in the same genre as Factorio. Original art, names and items. Runs on Windows and Linux (X11), saves locally, and is light on CPU and GPU.
+A relaxing, peaceful factory-builder in the same genre as Factorio. Original art, names and items. Runs on Windows, Linux (X11) and macOS (from v0.1.7; global hotkeys are focus-only there, and the build is ad-hoc signed, not notarized), saves locally, and is light on CPU and GPU.
 
 ## Tech
 

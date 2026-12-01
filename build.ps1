@@ -5,6 +5,7 @@
 #   tinyworks-<ver>-1-x86_64.pkg.tar.zst     Arch, Manjaro, EndeavourOS ...
 #   TinyWorks-<ver>-x86_64.AppImage          any other Linux (Fedora, openSUSE ...)
 #   TinyWorks-<ver>-linux-x86_64.tar.gz      Linux portable (unpack, run ./TinyWorks/TinyWorks.x86_64)
+#   TinyWorks-<ver>-macos-universal.zip      macOS, Apple Silicon and Intel (ad-hoc signed, not notarized)
 # Needs: Godot 4.7.2 .NET with export templates, Python 3.14+, Inno Setup 6, WSL (for the AppImage)
 # and tools/appimagetool-x86_64.AppImage. Usage: .\build.ps1 -Version 0.0.2
 param(
@@ -26,6 +27,24 @@ foreach ($preset in "Linux", "Windows") {
 # Jumpscare frames and sound are loaded from a FramesAndSound folder next to the game (gitignored, local only).
 if (-not (Test-Path FramesAndSound)) { throw "FramesAndSound folder missing, the jumpscare would not work" }
 foreach ($d in "export/linux", "export/windows") { Copy-Item FramesAndSound "$d/FramesAndSound" -Recurse }
+
+# macOS: Godot writes the zipped .app itself. Python appends to that zip, which keeps the program's exec bit.
+$mac = "export/TinyWorks-$Version-macos-universal.zip"
+# The app shows the release version: it goes into the preset for this one export, then the file is put back.
+$presets = Get-Content export_presets.cfg -Raw
+try {
+    Set-Content export_presets.cfg ($presets -replace 'application/(short_version|version)=""', "application/`$1=`"$Version`"") -NoNewline
+    & $Godot --headless --path . --export-release macOS $mac
+}
+finally { Set-Content export_presets.cfg $presets -NoNewline }
+if (-not (Test-Path $mac)) { throw "macOS export failed, see the output above" }
+python -c @"
+import zipfile, pathlib
+with zipfile.ZipFile('$mac', 'a', zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(pathlib.Path('FramesAndSound').rglob('*')):
+        if p.is_file(): z.write(p, p.as_posix())
+"@
+if ($LASTEXITCODE) { throw "Adding FramesAndSound to the macOS zip failed" }
 
 # Linux portable: Python's tar keeps the exec bit that a Windows tar would lose.
 python -c @"
