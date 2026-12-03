@@ -308,6 +308,17 @@ public sealed partial class WorldView : Node2D
         Cam.Position = J("screen") ? Cam.Position.Lerp(_camTarget, 1 - Mathf.Exp(-20 * _dt)) : _camTarget;
         Cam.Offset = _juice.ShakeOffset;
 
+        if (_painting || _erasing) // the camera moved under a still mouse: keep placing or erasing
+        {
+            var tile = (Vector2I)(GetGlobalMousePosition() / T).Floor();
+            if (tile != _hover)
+            {
+                _hover = tile;
+                if (_painting) PaintTo(tile);
+                if (_erasing) W.Remove(tile);
+            }
+        }
+
         _juice.Recolor = W.Worn("particle")?.Id switch
         {
             "fx_rainbow" => _ => Color.FromHsv(GD.Randf(), 0.55f, 1),
