@@ -583,7 +583,12 @@ public sealed partial class WorldView : Node2D
                         DrawTexture(Sprites.Items[it.Id], Px(ip - Vector2.One * 4));
                     }
                     Sprite(Sprites.Splitter, c, Angle(sp.Rot), sq);
-                    if (sp.Filter != null) DrawTextureRect(Sprites.Items[sp.Filter], new Rect2(c - Vector2.One * 3, Vector2.One * 6), false);
+                    for (int o = 0; o < 3; o++)
+                    {
+                        var at = c + (Vector2)(sp.OutTile(o) - sp.Pos) * 5 - Vector2.One * 2;
+                        if (sp.Off[o]) DrawRect(new Rect2(at, Vector2.One * 4), Colors.Black.Lerp(Colors.Red, 0.6f));
+                        else if (sp.Only[o] != null) DrawTextureRect(Sprites.Items[sp.Only[o]], new Rect2(at - Vector2.One, Vector2.One * 6), false);
+                    }
                     break;
                 case Tunnel tu:
                     if (!tu.Exit) DrawTunnelItems(tu, beltF, false);

@@ -74,7 +74,10 @@ public sealed partial class Hud
                 lines.Add(b.Items.Count == 0 ? "Empty" : $"Carrying {b.Items.Count} item{(b.Items.Count == 1 ? "" : "s")}");
                 break;
             case Splitter sp:
-                lines.Add(sp.Filter == null ? "Hands items out front, right and left in turn" : $"{N(sp.Filter)} goes to the sides, the rest straight on");
+                if (sp.Config == null) lines.Add("Hands items out front, right and left in turn");
+                else
+                    for (int o = 0; o < 3; o++)
+                        lines.Add($"{new[] { "Front", "Right", "Left" }[o]}: {(sp.Off[o] ? "off" : sp.Only[o] == null ? "everything else" : N(sp.Only[o]))}");
                 if (sp.Lane.Count > 0) lines.Add($"Holding {sp.Lane.Count}");
                 break;
             case Tunnel tu:

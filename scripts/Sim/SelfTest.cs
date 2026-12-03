@@ -36,6 +36,7 @@ public static class SelfTest
         Test("fluid survives network rebuilds and saves", FluidConserved);
         Test("joining two fluids keeps the larger one", FluidMixing);
         Test("pump -> refinery -> plastic, sparkgas powers a generator", RefineryChain);
+        Test("a splitter output can be switched off or locked to one item; full outputs are skipped", SplitterOutputs);
         Test("a splitter filter sends one item to the sides; a chest limit caps each item; both survive a save", SorterAndLimit);
         Test("a tank adds room to its pipe network and keeps its fluid through a save", TankRoom);
         Test("an accumulator charges from spare solar, then powers machines on its own", Accumulators);
@@ -1114,6 +1115,32 @@ public static class SelfTest
         Check(!refunds.Any(Defs.IsFluid), "fluids must never be refunded as items");
     }
 
+    static void SplitterOutputs()
+    {
+        var w = Sandbox();
+        var src = (Chest)w.Place("chest", new(0, 0), 0);
+        src.Inv["iron_plate"] = 10; src.Inv["copper_plate"] = 10;
+        w.Place("inserter", new(1, 0), 0);
+        var sp = (Splitter)w.Place("splitter", new(2, 0), 0);
+        sp.Config = "-|copper_plate|"; // front off, right only copper, left everything else
+        var front = (Chest)w.Place("chest", new(3, 0), 0);
+        var right = (Chest)w.Place("chest", new(2, 1), 0);
+        var left = (Chest)w.Place("chest", new(2, -1), 0);
+        for (int i = 0; i < 3000; i++) w.Step();
+        Check(front.Count == 0 && right.Count == 10 && right.Inv.GetValueOrDefault("copper_plate") == 10 && left.Count == 10 && left.Inv.GetValueOrDefault("iron_plate") == 10,
+            $"front {front.Count}, right {right.Count}, left {left.Count}");
+        var b = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        Check(b.At(new(2, 0)) is Splitter { Config: "-|copper_plate|" }, "outputs got lost in the save");
+        sp.Config = null; // no config: all three take turns, and a full one is skipped
+        var s2 = Sandbox();
+        var c2 = (Chest)s2.Place("chest", new(0, 0), 0); c2.Inv["iron_plate"] = 30;
+        s2.Place("inserter", new(1, 0), 0); s2.Place("splitter", new(2, 0), 0);
+        var f2 = (Chest)s2.Place("chest", new(3, 0), 0); f2.Config = "5";
+        var r2 = (Chest)s2.Place("chest", new(2, 1), 0); var l2 = (Chest)s2.Place("chest", new(2, -1), 0);
+        for (int i = 0; i < 3000; i++) s2.Step();
+        Check(f2.Count == 5 && r2.Count + l2.Count == 25, $"full front should be skipped: {f2.Count}, {r2.Count}, {l2.Count}");
+    }
+
     static void SorterAndLimit()
     {
         var w = Sandbox();
@@ -1129,7 +1156,7 @@ public static class SelfTest
         Check(front.Count == 20 && front.Inv.GetValueOrDefault("iron_plate") == 20, $"front should get the 20 iron plates and nothing else, got {front.Count}");
         Check(left.Count == 5 && right.Count == 15 && right.Inv.GetValueOrDefault("copper_plate") == 15, $"copper should split 5 left (limit) and 15 right, got {left.Count} and {right.Count}");
         var b = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
-        Check(b.At(new(2, 0)) is Splitter { Filter: "copper_plate" } && b.At(new(2, -1)) is Chest { Limit: 5 }, "filter or limit got lost in the save");
+        Check(b.At(new(2, 0)) is Splitter { Config: "|copper_plate|copper_plate" } && b.At(new(2, -1)) is Chest { Limit: 5 }, "filter or limit got lost in the save");
     }
 
     static void TankRoom()

@@ -715,11 +715,37 @@ public sealed class Splitter : Entity
     public sealed class Item { public string Id; public float Pos, Prev; public int Out = -1, Wait; }
     public readonly List<Item> Lane = new(); // front first
     public int Next; // the output that gets the next item: 0 front, 1 right, 2 left
-    public string Filter; // set: only this item goes out to the sides, everything else straight on
+    // Per output (0 front, 1 right, 2 left): Off turns it off, Item sends only that item there. An output without an item
+    // takes everything no other output asks for by name. Items that fit nowhere wait in the splitter.
+    public readonly string[] Only = new string[3];
+    public readonly bool[] Off = new bool[3];
     static readonly int[] Turn = { 0, 1, 3 };
 
-    bool Allowed(int o, string item) => Filter == null || (item == Filter) == (o != 0);
-    public override string Config { get => Filter; set => Filter = value != null && Defs.Items.TryGetValue(value, out var d) && !d.Fluid ? value : null; }
+    bool Allowed(int o, string item)
+    {
+        if (Off[o]) return false;
+        if (Only[o] != null) return Only[o] == item;
+        for (int k = 0; k < 3; k++) if (k != o && !Off[k] && Only[k] == item) return false;
+        return true;
+    }
+
+    // Saved as "front|right|left", each part an item id, empty for any, and a leading "-" for off.
+    // A plain item id is the old single filter: that item to the sides, the rest straight on.
+    public override string Config
+    {
+        get => Off.All(x => !x) && Only.All(x => x == null) ? null : string.Join("|", Enumerable.Range(0, 3).Select(o => (Off[o] ? "-" : "") + Only[o]));
+        set
+        {
+            var parts = value == null ? new string[3] : value.Contains('|') ? value.Split('|') : new[] { null, value, value };
+            for (int o = 0; o < 3; o++)
+            {
+                var p = o < parts.Length ? parts[o] : null;
+                Off[o] = p != null && p.StartsWith('-');
+                p = p?.TrimStart('-');
+                Only[o] = p != null && Defs.Items.TryGetValue(p, out var d) && !d.Fluid ? p : null;
+            }
+        }
+    }
 
     public Vector2I OutTile(int k) => Pos + Dirs[(Rot + Turn[k]) % 4];
     public override bool OutputsTo(Vector2I t) => t != Back && (t - Pos).LengthSquared() == 1;
@@ -787,7 +813,7 @@ public sealed class Splitter : Entity
         d.Pos = Lane.Select(i => i.Pos).ToList();
         d.Ints = Lane.Select(i => i.Out).ToList();
         d.Bn = Next;
-        d.A = Filter;
+        d.A = Config;
     }
 
     public override void Load(EntityData d)

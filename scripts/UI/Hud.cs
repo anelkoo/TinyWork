@@ -515,12 +515,30 @@ public sealed partial class Hud : Control
             case Outpost o: OpenOutpost(o); break;
             case Assembler a: OpenRecipePicker(a); break;
             case Inserter i: OpenFilterPicker(i); break;
-            case Splitter sp: PickItem("Splitter filter", "This item goes out to the sides, everything else straight on. Without a filter items take turns on all three outputs.", sp.Filter, true, id => sp.Filter = id); break;
+            case Splitter sp: OpenSplitter(sp); break;
             case Chest c: OpenChest(c); break;
             case Lab: OpenLab(); break;
             case Pipe p: OpenPipe(p); break;
             case Pole or Generator or Solar or Accumulator: OpenPower(e); break;
             case ItemSource src: PickItem("Item source", "Makes this item out of nothing and hands it to the tile in front.", src.Item, false, id => src.Item = id); break;
+        }
+    }
+
+    // Per output: switch it off, or pick the one item it gets. An output without an item takes what no other output asks for.
+    void OpenSplitter(Splitter sp)
+    {
+        var body = OpenPanel("Splitter", 440);
+        var info = Ui.MakeLabel("Items take turns on the outputs that are on. A full output is skipped. An output with an item gets only that item, and no other output gets it. Items that fit nowhere wait.", 13, Ui.Muted);
+        info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(info);
+        for (int o = 0; o < 3; o++)
+        {
+            int k = o;
+            var onOff = Ui.MakeButton(sp.Off[k] ? "Off" : "On", () => { sp.Off[k] = !sp.Off[k]; OpenSplitter(sp); }, Sfx);
+            var item = Ui.MakeButton(sp.Only[k] == null ? "Any item" : Defs.Items[sp.Only[k]].Name, () =>
+                PickItem(new[] { "Front", "Right", "Left" }[k] + " output", "Only this item goes out here.", sp.Only[k], true, id => { sp.Only[k] = id; Callable.From(() => OpenSplitter(sp)).CallDeferred(); }), Sfx);
+            if (sp.Only[k] != null) item.Icon = Sprites.Items[sp.Only[k]];
+            body.AddChild(Ui.Row(Ui.Grow(Ui.MakeLabel(new[] { "Front", "Right", "Left" }[k], 16)), onOff, item));
         }
     }
 
