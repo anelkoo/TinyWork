@@ -801,11 +801,11 @@ public sealed partial class Hud : Control
             if (current == null) none.AddThemeStyleboxOverride("normal", Ui.Box(Ui.BtnHover, Ui.Accent, 3));
             body.AddChild(none);
         }
-        var grid = new GridContainer { Columns = _mini ? 5 : 8 };
+        var grid = new GridContainer { Columns = _mini ? 5 : 8, SizeFlagsHorizontal = SizeFlags.ExpandFill }; // fills the width like the button above
         body.AddChild(grid);
         foreach (var (id, def) in Defs.Items.Where(x => fluids || !x.Value.Fluid))
         {
-            var b = new Button { Icon = Sprites.Items[id], ExpandIcon = true, CustomMinimumSize = new Vector2(40, 40), TooltipText = def.Name };
+            var b = new Button { Icon = Sprites.Items[id], ExpandIcon = true, CustomMinimumSize = new Vector2(40, 40), SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = def.Name };
             b.AddThemeConstantOverride("icon_max_width", 22);
             if (current == id) b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.BtnHover, Ui.Accent, 3));
             b.Pressed += () => { set(id); Sfx.Play("click"); ClosePanel(); };
