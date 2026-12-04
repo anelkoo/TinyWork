@@ -4,6 +4,7 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- Underground belts (#23): higher tiers reach further. The Underground Belt spans 5 tiles, the Fast one 8 and the Hyper one 12. Existing ones keep working.
 - Fixed (#21): the item picker (inserter, splitter and item source) left a wider gap on the right than on the left. The grid now fills the window.
 - Holding the left or right mouse button and moving with WASD or the arrow keys now places or erases right away, not only once the mouse moves.
 - Splitter rework (#22): click a splitter to set each output (front, right, left) on its own. Switch an output off, or pick the one item it gets. An output without an item takes whatever no other output asks for. Outputs that are off or full are skipped, so items go on the others. Old splitter filters turn into the same setup: that item to the sides, the rest straight on.

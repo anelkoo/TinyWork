@@ -64,7 +64,7 @@ A relaxing, peaceful factory-builder in the same genre as Factorio. Original art
 - Miner, chest, furnace, assembler, Hub.
 - Belts: one lane, six speed tiers: Belt 8, Fast 12, Express 16, Turbo 24, Hyper 32 and Ultra 40 items/s. Dragging lays a belt line that auto-rotates at corners.
 - Splitter/merger in three tiers (16, 24, 40 items/s).
-- Underground belt (range 5) in three tiers (12, 24, 40 items/s) and underground pipe (range 10). A view toggle switches between the surface layer and the underground layer.
+- Underground belt in three tiers (12, 24, 40 items/s; range 5, 8, 12) and underground pipe (range 10). A view toggle switches between the surface layer and the underground layer.
 - Crossing: 40 items/s per lane, as fast as the fastest belt.
 - Inserter: it takes from the tile behind it and drops in front, with an optional single-item filter.
 - Furnace, assembler and inserter each come as Mk2 (twice as fast, twice the power) and Mk3 (three times).

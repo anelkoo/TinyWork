@@ -83,7 +83,7 @@ public sealed partial class Hud
             case Tunnel tu:
                 var partner = W.Partner(tu);
                 lines.Add(tu.Exit ? "Exit of an underground belt" : "Entrance of an underground belt");
-                lines.Add(partner == null ? $"No partner within {Defs.TunnelRange} tiles" : $"Runs {tu.Length(partner)} tiles under the ground");
+                lines.Add(partner == null ? $"No partner within {Defs.TunnelRangeOf(tu.Type)} tiles" : $"Runs {tu.Length(partner)} tiles under the ground");
                 if (!tu.Exit && tu.Lane.Count > 0) lines.Add($"{tu.Lane.Count} items underway");
                 break;
             case Crossing x:

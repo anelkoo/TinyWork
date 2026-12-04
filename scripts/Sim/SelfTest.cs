@@ -1017,8 +1017,15 @@ public static class SelfTest
         // too far apart: a lone entrance holds its items instead of losing them
         var lone = Sandbox();
         lone.Place("tunnel", new(0, 0), 0);
-        lone.Place("tunnel", new(0 + Defs.TunnelRange + 1, 0), 0);
-        Check(!lone.At(new(Defs.TunnelRange + 1, 0)).Exit, "an underground belt out of range must not pair");
+        lone.Place("tunnel", new(0 + Defs.TunnelRangeOf("tunnel") + 1, 0), 0);
+        Check(!lone.At(new(Defs.TunnelRangeOf("tunnel") + 1, 0)).Exit, "an underground belt out of range must not pair");
+        // higher tiers reach further
+        var far = Sandbox();
+        far.Place("hyper_tunnel", new(0, 0), 0);
+        far.Place("hyper_tunnel", new(Defs.TunnelRangeOf("hyper_tunnel"), 0), 0);
+        far.Place("fast_tunnel", new(0, 3), 0);
+        far.Place("fast_tunnel", new(Defs.TunnelRangeOf("fast_tunnel") + 1, 3), 0);
+        Check(far.At(new(Defs.TunnelRangeOf("hyper_tunnel"), 0)).Exit && !far.At(new(Defs.TunnelRangeOf("fast_tunnel") + 1, 3)).Exit && Defs.TunnelRangeOf("fast_tunnel") > Defs.TunnelRangeOf("tunnel"), "tunnel range should grow with the tier");
     }
 
     static void Splitting()

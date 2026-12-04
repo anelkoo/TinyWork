@@ -807,7 +807,7 @@ public sealed class World
     // Looks backwards when lookBack, otherwise forwards; returns the first matching piece if it is the other kind.
     Entity Partner(Entity u, bool lookBack)
     {
-        int range = Defs.BaseOf(u.Type) == "tunnel" ? Defs.TunnelRange : Defs.PipeTunnelRange;
+        int range = Defs.BaseOf(u.Type) == "tunnel" ? Defs.TunnelRangeOf(u.Type) : Defs.PipeTunnelRange;
         var step = lookBack ? -u.Dir : u.Dir;
         for (int k = 1; k <= range; k++)
             if (At(u.Pos + step * k) is { } e && e.Type == u.Type && e.Rot == u.Rot)

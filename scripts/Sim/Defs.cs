@@ -59,7 +59,8 @@ public static class Defs
     public const float GeneratorKW = 600, CoalKJ = 4000, FuelKJ = 12000; // kJ per unit
     // Fluids a generator burns from a pipe next to it, kJ per unit.
     public static readonly Dictionary<string, float> GasKJ = new() { ["sparkgas"] = 200, ["steam"] = 300 };
-    public const int TunnelRange = 5, PipeTunnelRange = 10; // how far apart an entrance and its exit may be
+    public const int PipeTunnelRange = 10; // how far apart an entrance and its exit may be
+    public static int TunnelRangeOf(string type) => type switch { "hyper_tunnel" => 12, "fast_tunnel" => 8, _ => 5 };
     public const float PipeCap = 100, TankCap = 2000, PumpRate = 1; // fluid units per pipe tile (or tank), units per tick
     public static float CapOf(string pipe) => pipe == "tank" ? TankCap : PipeCap;
     // An accumulator stores up to AccumulatorKJ of free power (solar, lightning) and gives or takes at most AccumulatorKW.
@@ -90,7 +91,7 @@ public static class Defs
     // One line on what a tier does better, for tooltips.
     public static string TierInfo(string type) =>
         SignalInfo.TryGetValue(type, out var info) ? info
-        : BeltSpeed.TryGetValue(type, out var v) ? $"Moves {v * 80:0} items/s"
+        : BeltSpeed.TryGetValue(type, out var v) ? $"Moves {v * 80:0} items/s" + (BaseOf(type) == "tunnel" ? $", {TunnelRangeOf(type)} tiles apart" : "")
         : TiersOf(type) == PoleTiers ? $"Wires {WireRangeOf(type)} tiles, powers {PoleReachOf(type) * 2 + 1}x{PoleReachOf(type) * 2 + 1}"
         : $"Works at {X(SpeedOf(type))} speed";
     // Short lines: the hover card does not wrap, and the mini window is 400 px wide.
