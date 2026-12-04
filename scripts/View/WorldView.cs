@@ -575,6 +575,18 @@ public sealed partial class WorldView : Node2D
                 case SignalWire:
                     DrawSignalWire(e, c);
                     break;
+                case Piston pis:
+                    if (pis.Extended) // the rod reaches into the tile in front, with the plate at its end
+                    {
+                        var tip = c + (Vector2)pis.Dir * (T - 4);
+                        DrawLine(c, tip, Sprites.Ink, 4);
+                        DrawLine(c, tip, Sprites.Metal, 2);
+                        var half = new Vector2(Mathf.Abs(pis.Dir.X) * 2, Mathf.Abs(pis.Dir.Y) * 2) + new Vector2(Mathf.Abs(pis.Dir.Y), Mathf.Abs(pis.Dir.X)) * 7;
+                        DrawRect(new Rect2(tip - half - Vector2.One, half * 2 + Vector2.One * 2), Sprites.Ink);
+                        DrawRect(new Rect2(tip - half, half * 2), pis.Type == "sticky_piston" ? Sprites.StickyGreen : Sprites.Metal);
+                    }
+                    Sprite(Sprites.Icons[e.Type], c, Angle(e.Rot), sq);
+                    break;
                 case SignalLamp:
                     Sprite(Sprites.Icons["signal_lamp"], c, 0, sq);
                     int lit = W.SignalNear(e.Pos);
@@ -991,7 +1003,7 @@ public sealed partial class WorldView : Node2D
     {
         var col = SignalColor(W.SignalAt(wire.Pos));
         foreach (var d in Entity.Dirs)
-            if (W.At(wire.Pos + d) is { } n && (n is SignalWire or SignalSource or SignalLamp || Defs.Switchable(n.Type)))
+            if (W.At(wire.Pos + d) is { } n && (n is SignalWire or SignalSource or SignalLamp or Piston || Defs.Switchable(n.Type)))
             {
                 var end = c + (Vector2)d * (T / 2f);
                 DrawLine(c, end, Sprites.Ink, 4);
@@ -1013,7 +1025,7 @@ public sealed partial class WorldView : Node2D
         }
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "repeater" or "comparator" or "observer" or "lever" or "button";
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "repeater" or "comparator" or "observer" or "piston" or "sticky_piston" or "lever" or "button";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

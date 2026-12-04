@@ -7,6 +7,7 @@ Everything that changed since the last release goes under "Unreleased". A new re
 - Logic: signals now fade like redstone. Each wire holds 1 less than the one before, so after 15 wires the signal is gone. A new Repeater sends 15 again for any signal behind it. Sensors and gates that send less than 15 now reach fewer wires.
 - New: Wire Crossing. A left-right wire and an up-down wire pass through each other without sharing their signal. Drag a wire straight across another wire line and the crossing goes in by itself, like with belts.
 - Logic, more parts that work like redstone: the Repeater's delay can be set from 1 to 4 with a click, and a Repeater or Comparator pointing into its side locks it. New: the Comparator reads a wire or how full the building behind it is (0 to 15) and compares or subtracts the side signal. New: the Observer sends a short pulse when the building behind it changes. New: the Signal Block always sends 15 every way. Parts pointing straight into each other now connect without a wire.
+- New: Piston and Sticky Piston. With a signal from behind or a side, a piston pushes up to 12 buildings in front of it 1 tile on, keeping what's inside them. The sticky one pulls the first building back when the signal ends. Big buildings and underground pairs can't be pushed.
 - Fixed: a splitter with a full output that drains slowly (say, a belt an inserter takes from) no longer makes the other outputs stop and go. An item whose output filled up goes on another output right away instead of waiting a second.
 
 ## v0.1.8 Beta (2026-12-04)

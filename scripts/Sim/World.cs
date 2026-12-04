@@ -707,6 +707,7 @@ public sealed class World
         Tick++;
         EnsureFluids();
         StepSignals();
+        StepPistons();
         StepPower();
         CarrierPass++;
         foreach (var e in TickOrder())
@@ -734,6 +735,48 @@ public sealed class World
             _bucket = new();
             if (History.Count > StatBuckets) History.RemoveAt(0);
         }
+    }
+
+    // ---------- Pistons ----------
+    // Like redstone: a blocked push (too long a row, or something that can't move) waits and tries again next tick.
+
+    void StepPistons()
+    {
+        foreach (var p in Entities.OfType<Piston>().ToList())
+        {
+            bool on = Entity.Dirs.Any(d => d != p.Dir && SignalAt(p.Pos + d, d) > 0);
+            if (on && !p.Extended) p.Extended = Push(p.Front, p.Dir);
+            else if (!on && p.Extended)
+            {
+                p.Extended = false;
+                if (p.Type == "sticky_piston" && At(p.Front) == null && At(p.Front + p.Dir) is { } e && Movable(e)) Move(e, -p.Dir);
+            }
+        }
+    }
+
+    // Big buildings, underground pairs and extended pistons stay put.
+    static bool Movable(Entity e) => e.Size == 1 && e is not (Tunnel or Piston { Extended: true }) && e.Type != "pipe_tunnel";
+
+    // Moves the row starting at t one tile along d, front first. False if it is too long or something in it can't move.
+    bool Push(Vector2I t, Vector2I d)
+    {
+        var row = new List<Entity>();
+        for (; At(t) is { } e; t += d)
+        {
+            if (!Movable(e) || row.Count == Defs.PushLimit) return false;
+            row.Add(e);
+        }
+        for (int i = row.Count - 1; i >= 0; i--) Move(row[i], d);
+        return true;
+    }
+
+    // Keeps everything inside: items on a belt, a machine's recipe and contents.
+    void Move(Entity e, Vector2I d)
+    {
+        Grid.Remove(e.Pos);
+        e.Pos += d;
+        Grid[e.Pos] = e;
+        Version++;
     }
 
     // ---------- Undo ----------

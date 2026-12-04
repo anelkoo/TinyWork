@@ -53,6 +53,7 @@ public abstract class Entity
         "comparator" => new Comparator(),
         "observer" => new Observer(),
         "signal_block" => new SignalBlock(),
+        "piston" or "sticky_piston" => new Piston(),
         "delay" => new Delay(),
         "level_sensor" => new LevelSensor(),
         "hub_sensor" => new HubSensor(),
@@ -726,6 +727,15 @@ public sealed class Observer : SignalSource
 public sealed class SignalBlock : SignalSource
 {
     public override int Read(World w) => Defs.MaxSignal;
+}
+
+// With a signal from behind or a side it pushes the row of buildings in front 1 tile on (World.StepPistons).
+// A sticky one pulls the first of them back when the signal ends.
+public sealed class Piston : Entity
+{
+    public bool Extended;
+    public override void Save(EntityData d) => d.An = Extended ? 1 : 0;
+    public override void Load(EntityData d) => Extended = d.An == 1;
 }
 
 // Stores free power (solar, lightning) that its network does not use, and gives it back before generators burn fuel.

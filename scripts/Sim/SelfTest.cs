@@ -78,6 +78,7 @@ public static class SelfTest
         Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
         Test("a signal drops 1 per wire, a repeater restores it, a wire crossing keeps its two lines apart", SignalDecay);
         Test("repeater delay and lock, comparator compare and subtract, observer pulses, signal block", SignalParts);
+        Test("a piston pushes a row with its contents, up to 12; a sticky one pulls the first back", Pistons);
         Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
         Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
         Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
@@ -1659,6 +1660,44 @@ public static class SelfTest
         var beside = b.Place("signal_lamp", new(8, 10), 0); // next to the left wire only
         b.Step(); b.Step();
         Check(Entity.Dirs.All(d => b.SignalAt(new Vector2I(10, 10) + d) == 15) && b.SignalNear(lamp.Pos) == 15 && b.SignalNear(beside.Pos) == 15, "a signal block sends 15 every way");
+    }
+
+    static void Pistons()
+    {
+        void Run(World x) { for (int i = 0; i < 4; i++) x.Step(); }
+        foreach (var type in new[] { "piston", "sticky_piston" })
+        {
+            var w = Sandbox();
+            var lever = (Switch)w.Place("lever", new(9, 10), 0); // points straight into the piston
+            var piston = (Piston)w.Place(type, new(10, 10), 0);
+            var a = (Chest)w.Place("chest", new(11, 10), 0);
+            var b = (Chest)w.Place("chest", new(12, 10), 0);
+            a.Inv["gear"] = 7;
+            lever.Press();
+            Run(w);
+            Check(piston.Extended && w.At(new(12, 10)) == a && w.At(new(13, 10)) == b && w.At(new(11, 10)) == null && a.Inv["gear"] == 7,
+                $"{type}: pushes both chests 1 tile, keeping what is inside");
+            Run(w);
+            Check(w.At(new(13, 10)) == b, $"{type}: pushes only once while on");
+            var back = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+            Check(((Piston)back.At(new(10, 10))).Extended && back.At(new(12, 10)) is Chest, $"{type}: survives a save");
+            lever.Press();
+            Run(w);
+            bool sticky = type == "sticky_piston";
+            Check(!piston.Extended && w.At(new(13, 10)) == b && (sticky ? w.At(new(11, 10)) == a : w.At(new(12, 10)) == a),
+                $"{type}: {(sticky ? "pulls the first chest back" : "leaves the chests where they are")}");
+        }
+
+        var l = Sandbox();
+        var lv = (Switch)l.Place("lever", new(9, 10), 0);
+        var pl = (Piston)l.Place("piston", new(10, 10), 0);
+        for (int x = 11; x <= 23; x++) l.Place("chest", new(x, 10), 0); // 13 in a row: 1 too many
+        lv.Press();
+        Run(l);
+        Check(!pl.Extended && l.At(new(11, 10)) is Chest && l.At(new(24, 10)) == null, "13 in a row are too many to push");
+        l.Remove(new(23, 10));
+        Run(l);
+        Check(pl.Extended && l.At(new(23, 10)) is Chest && l.At(new(11, 10)) == null, "12 move, as soon as the row is short enough");
     }
 
     static void Switches()

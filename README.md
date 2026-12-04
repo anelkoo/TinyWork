@@ -82,6 +82,7 @@ Optional, unlocked with milestone 3 (free in sandbox). All parts share one hotba
 - **Comparator** reads the wire behind it, or how full the building behind it is (empty 0, full 15). It sends that on unless a side signal is stronger. Click it to subtract the side signal instead.
 - **Observer** sends a short pulse when the building behind it changes: placed, removed, turned, starting or stopping, items or fluid in or out.
 - **Signal Block** always sends 15 into every wire around it.
+- **Piston** pushes the buildings in front of it 1 tile on while it gets a signal from behind or a side, up to 12 in a row, with everything inside them. Big buildings and underground pairs don't move. A **Sticky Piston** also pulls the first one back when the signal ends.
 - Parts pointing straight into another part pass their signal on without a wire between them.
 - **Wire Crossing:** the left-right wire and the up-down wire pass through without touching. Drag a wire straight across another wire line and the crossing is placed for you, like with belts.
 - **Sources** send into the wire in front of them (the red arrow): Lever, Button, Item Sensor, Fill Sensor, Hub Sensor and the gates.

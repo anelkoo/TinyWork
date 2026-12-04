@@ -99,6 +99,10 @@ public sealed partial class Hud
             case SignalWire:
                 lines.Add($"Signal {W.SignalAt(e.Pos)} of {Defs.MaxSignal}");
                 break;
+            case Piston pis:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add(pis.Extended ? "Pushed out" : "Pulled in");
+                break;
             case SignalLamp:
                 lines.Add(Defs.SignalInfo[e.Type]);
                 lines.Add($"Signal {W.SignalNear(e.Pos)} of {Defs.MaxSignal}");
