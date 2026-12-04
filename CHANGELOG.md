@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+## v0.1.8 Beta (2026-12-04)
+
 - Underground belts (#23): higher tiers reach further. The Underground Belt spans 5 tiles, the Fast one 8 and the Hyper one 12. Existing ones keep working.
 - Fixed (#21): the item picker (inserter, splitter and item source) left a wider gap on the right than on the left. The grid now fills the window.
 - Holding the left or right mouse button and moving with WASD or the arrow keys now places or erases right away, not only once the mouse moves.
