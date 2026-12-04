@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- Fixed: a splitter with a full output that drains slowly (say, a belt an inserter takes from) no longer makes the other outputs stop and go. An item whose output filled up goes on another output right away instead of waiting a second.
+
 ## v0.1.8 Beta (2026-12-04)
 
 - Underground belts (#23): higher tiers reach further. The Underground Belt spans 5 tiles, the Fast one 8 and the Hyper one 12. Existing ones keep working.

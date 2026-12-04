@@ -37,6 +37,7 @@ public static class SelfTest
         Test("joining two fluids keeps the larger one", FluidMixing);
         Test("pump -> refinery -> plastic, sparkgas powers a generator", RefineryChain);
         Test("a splitter output can be switched off or locked to one item; full outputs are skipped", SplitterOutputs);
+        Test("a full splitter output that drains slowly doesn't stall the other outputs", SplitterNoStall);
         Test("a splitter filter sends one item to the sides; a chest limit caps each item; both survive a save", SorterAndLimit);
         Test("a tank adds room to its pipe network and keeps its fluid through a save", TankRoom);
         Test("an accumulator charges from spare solar, then powers machines on its own", Accumulators);
@@ -1146,6 +1147,23 @@ public static class SelfTest
         var r2 = (Chest)s2.Place("chest", new(2, 1), 0); var l2 = (Chest)s2.Place("chest", new(2, -1), 0);
         for (int i = 0; i < 3000; i++) s2.Step();
         Check(f2.Count == 5 && r2.Count + l2.Count == 25, $"full front should be skipped: {f2.Count}, {r2.Count}, {l2.Count}");
+    }
+
+    static void SplitterNoStall()
+    {
+        // A full line into a splitter: the front runs free, the left fills up and an inserter drains it slowly.
+        var w = Sandbox();
+        w.Place("source", new(0, 0), 0, config: "gear");
+        for (int x = 1; x <= 5; x++) w.Place("source", new(x, 1), 3, config: "gear");
+        for (int x = 1; x <= 9; x++) w.Place("belt", new(x, 0), 0);
+        w.Place("splitter", new(10, 0), 0);
+        for (int x = 11; x <= 14; x++) w.Place("belt", new(x, 0), 0);
+        var sink = (ItemVoid)w.Place("void", new(15, 0), 0);
+        w.Place("belt", new(10, -1), 3); w.Place("inserter", new(10, -2), 3); w.Place("chest", new(10, -3), 0);
+        for (int i = 0; i < 1000; i++) w.Step();
+        int gap = 0, worst = 0;
+        for (int i = 0; i < 1000; i++) { long before = sink.Eaten; w.Step(); gap = sink.Eaten > before ? 0 : gap + 1; worst = Math.Max(worst, gap); }
+        Check(worst <= 8, $"front output stalled for {worst} ticks"); // 4 ticks per item: a gap of one item that went left is fine
     }
 
     static void SorterAndLimit()

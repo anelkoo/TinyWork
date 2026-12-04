@@ -710,9 +710,8 @@ public sealed class Splitter : Entity
 {
     public const float Spacing = 0.25f;
     public float Speed => Defs.BeltSpeed[Type];
-    public const int GiveUpTicks = 20; // a chosen output still blocked after this long: pick another
     // Out: the output an item committed to when it reached the centre (-1 before), so it is drawn going the right way.
-    public sealed class Item { public string Id; public float Pos, Prev; public int Out = -1, Wait; }
+    public sealed class Item { public string Id; public float Pos, Prev; public int Out = -1; }
     public readonly List<Item> Lane = new(); // front first
     public int Next; // the output that gets the next item: 0 front, 1 right, 2 left
     // Per output (0 front, 1 right, 2 left): Off turns it off, Item sends only that item there. An output without an item
@@ -788,9 +787,8 @@ public sealed class Splitter : Entity
             var front = Lane[0];
             var target = front.Out >= 0 ? w.At(OutTile(front.Out)) : null;
             bool ok = target != null && target.CanAccept(w, front.Id, Pos);
-            if (!ok && (target == null || ++front.Wait > GiveUpTicks))
+            if (!ok) // the chosen output filled up since the item picked it: don't hold up the line, use another
             {
-                front.Wait = 0;
                 for (int k = 1; k <= 3 && !ok; k++) // switch only to an output that can take it right now
                 {
                     int o = (Math.Max(front.Out, 0) + k) % 3;
