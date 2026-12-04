@@ -77,10 +77,12 @@ While a window is open, **Esc** is the only game shortcut that works. **F7** and
 
 Optional, unlocked with milestone 3 (free in sandbox). All parts share one hotbar slot.
 
-- **Signal Wire:** only wires that touch are connected. Signals go from 0 to 15.
+- **Signal Wire:** only wires that touch are connected. Signals go from 0 to 15 and drop by 1 with every wire, so 15 wires after a source the signal is gone.
+- **Repeater** reads the wire behind and sends 15 forward if it carries any signal.
+- **Wire Crossing:** the left-right wire and the up-down wire pass through without touching. Drag a wire straight across another wire line and the crossing is placed for you, like with belts.
 - **Sources** send into the wire in front of them (the red arrow): Lever, Button, Item Sensor, Fill Sensor, Hub Sensor and the gates.
 - **Item Sensor** reads the belt behind it. **Fill Sensor** reads the building behind it. **Hub Sensor** watches the storage and can stand anywhere.
-- **NOT** and **Delay** read the wire behind. **AND**, **OR** and **XOR** read the wires on both sides. **Latch** is switched on from behind and off from a side.
+- **NOT**, **Repeater** and **Delay** read the wire behind. **AND**, **OR** and **XOR** read the wires on both sides. **Latch** is switched on from behind and off from a side.
 - Belts, splitters, underground belts, inserters, miners, furnaces, assemblers, refineries and pumps next to a wire only work while it carries a signal. This includes a wire that just runs past.
 - **Clock:** run a wire from a NOT gate through a Delay back to the back of the NOT gate.
 

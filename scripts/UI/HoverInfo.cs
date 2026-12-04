@@ -93,6 +93,9 @@ public sealed partial class Hud
                 lines.Add(ins.Filter == null ? "Takes anything the target accepts" : $"Only takes {N(ins.Filter)}");
                 if (ins.Held != null) lines.Add($"Holding {N(ins.Held)}");
                 break;
+            case WireCrossing:
+                lines.Add($"Left-right {W.SignalAt(e.Pos, Vector2I.Right)}, up-down {W.SignalAt(e.Pos, Vector2I.Down)} of {Defs.MaxSignal}");
+                break;
             case SignalWire:
                 lines.Add($"Signal {W.SignalAt(e.Pos)} of {Defs.MaxSignal}");
                 break;

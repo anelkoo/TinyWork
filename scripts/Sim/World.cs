@@ -517,32 +517,38 @@ public sealed class World
     }
 
     // ---------- Signals ----------
-    // Wires that touch form a network. Its value is the strongest signal a sensor or gate facing into it sends.
+    // Like redstone: a source puts its strength into the wire in front, and each wire further on holds 1 less.
+    // A wire crossing carries two lines that never touch: left-right and up-down.
 
-    public sealed class SignalNet { public int Value; }
-
-    readonly Dictionary<SignalWire, SignalNet> _signalOf = new();
+    readonly Dictionary<(SignalWire, bool), int> _level = new();
     readonly List<SignalSource> _sources = new();
+    bool _anyWire;
     int _signalVersion = -1;
 
-    public int SignalAt(Vector2I t)
+    // The line of wire w that a neighbour in direction d touches: a crossing has one per axis (true = up-down).
+    static (SignalWire, bool) Line(SignalWire w, Vector2I d) => (w, w is WireCrossing && d.X == 0);
+
+    // d is the direction from the reader into tile t. Without one a crossing gives its stronger line.
+    public int SignalAt(Vector2I t, Vector2I d = default)
     {
         EnsureSignals(); // so the view is right after a change made while paused
-        return At(t) is SignalWire s && _signalOf.TryGetValue(s, out var n) ? n.Value : 0;
+        if (At(t) is not SignalWire s) return 0;
+        if (d == Vector2I.Zero && s is WireCrossing) return Math.Max(_level.GetValueOrDefault((s, false)), _level.GetValueOrDefault((s, true)));
+        return _level.GetValueOrDefault(Line(s, d));
     }
 
-    public int SignalNear(Vector2I t) => Entity.Dirs.Max(d => SignalAt(t + d));
+    public int SignalNear(Vector2I t) => Entity.Dirs.Max(d => SignalAt(t + d, d));
 
     // With no wire next to it a belt or machine always runs; with wires, one of them needs a signal.
     public bool SwitchedOff(Entity e)
     {
         EnsureSignals();
-        if (_signalOf.Count == 0 || !Defs.Switchable(e.Type)) return false;
+        if (!_anyWire || !Defs.Switchable(e.Type)) return false;
         bool wired = false;
         foreach (var d in Entity.Dirs)
         {
             if (At(e.Pos + d) is not SignalWire) continue;
-            if (SignalAt(e.Pos + d) > 0) return false;
+            if (SignalAt(e.Pos + d, d) > 0) return false;
             wired = true;
         }
         return wired;
@@ -552,34 +558,36 @@ public sealed class World
     {
         if (_signalVersion == Version) return;
         _signalVersion = Version;
-        _signalOf.Clear();
         _sources.Clear();
         _sources.AddRange(Entities.OfType<SignalSource>());
-        foreach (var start in Entities.OfType<SignalWire>())
-        {
-            if (_signalOf.ContainsKey(start)) continue;
-            var net = new SignalNet();
-            var todo = new Stack<SignalWire>();
-            todo.Push(start);
-            _signalOf[start] = net;
-            while (todo.Count > 0)
-            {
-                var p = todo.Pop();
-                foreach (var d in Entity.Dirs)
-                    if (At(p.Pos + d) is SignalWire q && _signalOf.TryAdd(q, net)) todo.Push(q);
-            }
-        }
+        _anyWire = Entities.OfType<SignalWire>().Any();
         FillSignals();
     }
 
+    // Strongest first, so every wire is spread from once, at its final strength.
     void FillSignals()
     {
-        foreach (var n in _signalOf.Values) n.Value = 0;
+        _level.Clear();
+        var at = new List<(SignalWire, bool)>[Defs.MaxSignal + 1];
+        void Raise((SignalWire, bool) k, int v)
+        {
+            if (v <= _level.GetValueOrDefault(k)) return;
+            _level[k] = v;
+            (at[v] ??= new()).Add(k);
+        }
         foreach (var s in _sources)
-            if (At(s.Front) is SignalWire f) _signalOf[f].Value = Math.Max(_signalOf[f].Value, s.Out);
+            if (At(s.Front) is SignalWire f) Raise(Line(f, s.Front - s.Pos), Math.Clamp(s.Out, 0, Defs.MaxSignal));
+        for (int v = Defs.MaxSignal; v > 1; v--)
+            foreach (var k in at[v] ?? new())
+            {
+                if (_level[k] != v) continue; // raised higher by another source, spread from there
+                var (w, upDown) = k;
+                foreach (var d in Entity.Dirs)
+                    if ((w is not WireCrossing || (d.X == 0) == upDown) && At(w.Pos + d) is SignalWire n) Raise(Line(n, d), v - 1);
+            }
     }
 
-    // First every network takes what its sources worked out last tick, then every source reads the networks again.
+    // First every wire takes what the sources worked out last tick, then every source reads the wires again.
     void StepSignals()
     {
         EnsureSignals();
@@ -1037,15 +1045,16 @@ public sealed class World
         return true;
     }
 
-    // Swaps a belt for a crossing (a belt line being drawn straight across it). Items on the belt go to storage.
-    public bool MakeCrossing(Vector2I tile)
+    // Swaps a belt for a crossing, or a wire for a wire crossing (a line being drawn straight across it).
+    // Items on the belt go to storage.
+    public bool MakeCrossing(Vector2I tile, string type = "crossing")
     {
-        if (At(tile) is not Belt || !IsUnlocked("crossing")) return false;
+        if (!(type == "crossing" ? At(tile) is Belt : At(tile) is SignalWire and not WireCrossing) || !IsUnlocked(type)) return false;
         if (!Free)
-            foreach (var (item, n) in Defs.Buildings["crossing"].Cost)
+            foreach (var (item, n) in Defs.Buildings[type].Cost)
                 if (Storage.GetValueOrDefault(item) + (Defs.Buildings[At(tile).Type].Cost.FirstOrDefault(c => c.Item == item).Count) < n) return false;
         Remove(tile);
-        return Place("crossing", tile, 0) != null;
+        return Place(type, tile, 0) != null;
     }
 
     // Turns a building in place, keeping its contents.

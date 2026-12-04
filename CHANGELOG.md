@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- Logic: signals now fade like redstone. Each wire holds 1 less than the one before, so after 15 wires the signal is gone. A new Repeater sends 15 again for any signal behind it. Sensors and gates that send less than 15 now reach fewer wires.
+- New: Wire Crossing. A left-right wire and an up-down wire pass through each other without sharing their signal. Drag a wire straight across another wire line and the crossing goes in by itself, like with belts.
 - Fixed: a splitter with a full output that drains slowly (say, a belt an inserter takes from) no longer makes the other outputs stop and go. An item whose output filled up goes on another output right away instead of waiting a second.
 
 ## v0.1.8 Beta (2026-12-04)

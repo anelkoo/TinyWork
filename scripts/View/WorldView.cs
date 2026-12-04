@@ -40,7 +40,7 @@ public sealed partial class WorldView : Node2D
     public float BeltTime => _beltTime;
     readonly List<(Vector2 At, float T)> _bolts = new(); // lightning strikes, drawn for a moment
     Vector2 _camTarget;
-    Vector2I _hover, _lastPaint;
+    Vector2I _hover, _lastPaint, _step; // _step: the last drag step, for wire crossings
     Entity _lastBelt;
     bool _painting, _erasing, _panning;
     Hub _hub;
@@ -264,6 +264,7 @@ public sealed partial class WorldView : Node2D
                 if (_lastBelt != null && W.Grid.ContainsValue(_lastBelt)) W.SetRot(_lastBelt.Pos, Rot);
             }
             _lastPaint += step;
+            _step = step;
             PlaceOne(_lastPaint, false);
         }
     }
@@ -279,6 +280,13 @@ public sealed partial class WorldView : Node2D
             if (W.Replace(Selected, tile, Rot) is Belt upgraded) { _lastBelt = upgraded; return; } // another belt tier: swap it
             W.SetRot(tile, Rot);
             _lastBelt = existing;
+            return;
+        }
+        // Dragging a wire straight across another wire line: a wire crossing, so the two signals stay apart.
+        var side = new Vector2I(_step.Y, _step.X);
+        if (Selected == "signal_wire" && !first && W.At(tile + side) is SignalWire && W.At(tile - side) is SignalWire && W.MakeCrossing(tile, "wire_crossing"))
+        {
+            Toast?.Invoke("Wire crossing placed where the wires meet");
             return;
         }
         var e = W.CanReplace(Selected, tile) ? W.Replace(Selected, tile, Rot) : W.Place(Selected, tile, Rot);
@@ -560,6 +568,9 @@ public sealed partial class WorldView : Node2D
                     break;
                 case Pole:
                     Sprite(Sprites.Icons[e.Type], c, 0, sq);
+                    break;
+                case WireCrossing:
+                    DrawWireCrossing(e, c);
                     break;
                 case SignalWire:
                     DrawSignalWire(e, c);
@@ -987,7 +998,19 @@ public sealed partial class WorldView : Node2D
         DrawRect(new Rect2(c - Vector2.One * 2, Vector2.One * 4), col);
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "lever" or "button";
+    // Two full lines, each lit by its own signal; up-down drawn last so it bridges over.
+    void DrawWireCrossing(Entity wire, Vector2 c)
+    {
+        foreach (var d in new[] { Vector2I.Right, Vector2I.Down })
+        {
+            var col = SignalColor(W.SignalAt(wire.Pos, d));
+            var h = (Vector2)d * (T / 2f);
+            DrawLine(c - h, c + h, Sprites.Ink, d == Vector2I.Down ? 6 : 4);
+            DrawLine(c - h, c + h, col, 2);
+        }
+    }
+
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "repeater" or "lever" or "button";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

@@ -76,6 +76,7 @@ public static class SelfTest
         Test("signal gates follow their truth tables, one tick per step", SignalGates);
         Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
         Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
+        Test("a signal drops 1 per wire, a repeater restores it, a wire crossing keeps its two lines apart", SignalDecay);
         Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
         Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
         Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
@@ -1542,6 +1543,42 @@ public static class SelfTest
             w.Step(); back.Step();
             Check(w.SignalAt(new(21, 20)) == back.SignalAt(new(21, 20)), $"loaded loop differs after {i + 1} ticks");
         }
+    }
+
+    static void SignalDecay()
+    {
+        void Run(World x) { for (int i = 0; i < 5; i++) x.Step(); }
+        var w = Sandbox();
+        var lever = (Switch)w.Place("lever", new(10, 10), 0); // faces right
+        for (int x = 11; x <= 26; x++) w.Place("signal_wire", new(x, 10), 0);
+        var belt = w.Place("belt", new(26, 11), 0);
+        lever.Press();
+        Run(w);
+        Check(w.SignalAt(new(11, 10)) == 15 && w.SignalAt(new(25, 10)) == 1 && w.SignalAt(new(26, 10)) == 0, "the signal drops by 1 per wire, 0 after 15 wires");
+        Check(w.SwitchedOff(belt), "a belt past the end of the signal stops");
+        w.Remove(new(18, 10));
+        w.Place("repeater", new(18, 10), 0);
+        Run(w);
+        Check(w.SignalAt(new(19, 10)) == 15 && w.SignalAt(new(26, 10)) == 8 && !w.SwitchedOff(belt), "a repeater brings it back to 15");
+        var back = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        Run(back);
+        Check(back.SignalAt(new(26, 10)) == 8, "a repeater survives a save");
+
+        // A lever on the left drives the crossing left-right into a repeater, one above drives it up-down.
+        var c = Sandbox();
+        var h = (Switch)c.Place("lever", new(10, 10), 0);
+        c.Place("signal_wire", new(11, 10), 0);
+        c.Place("wire_crossing", new(12, 10), 0);
+        c.Place("repeater", new(13, 10), 0); // reads the crossing from its left
+        c.Place("signal_wire", new(14, 10), 0);
+        var v = (Switch)c.Place("lever", new(12, 7), 1); // faces down
+        foreach (var t in new Vector2I[] { new(12, 8), new(12, 9), new(12, 11) }) c.Place("signal_wire", t, 0);
+        h.Press();
+        Run(c);
+        Check(c.SignalAt(new(12, 10), Vector2I.Right) == 14 && c.SignalAt(new(14, 10)) == 15 && c.SignalAt(new(12, 11)) == 0, "left-right goes through the crossing without leaking up-down");
+        h.Press(); v.Press();
+        Run(c);
+        Check(c.SignalAt(new(12, 11)) == 12 && c.SignalAt(new(14, 10)) == 0 && c.SignalAt(new(11, 10)) == 0, "up-down goes through without leaking left-right");
     }
 
     static void Switches()

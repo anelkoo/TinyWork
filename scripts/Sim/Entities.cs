@@ -46,8 +46,9 @@ public abstract class Entity
         "generator" => new Generator(),
         "pole" => new Pole(),
         "signal_wire" => new SignalWire(),
+        "wire_crossing" => new WireCrossing(),
         "item_sensor" => new ItemSensor(),
-        "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" => new Gate(),
+        "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" or "repeater" => new Gate(),
         "delay" => new Delay(),
         "level_sensor" => new LevelSensor(),
         "hub_sensor" => new HubSensor(),
@@ -520,8 +521,9 @@ public sealed class Generator : Entity
 // Links to poles up to Defs.WireRangeOf(type) away and powers machines within Defs.PoleReachOf(type) tiles.
 public sealed class Pole : Entity { }
 
-// Wires that touch form one signal network (World.SignalNet).
-public sealed class SignalWire : Entity { }
+// Wires that touch pass a signal on, 1 less per wire (World.FillSignals).
+public class SignalWire : Entity { }
+public sealed class WireCrossing : SignalWire { } // two lines, left-right and up-down, kept apart (World.Line)
 
 // Puts a signal of 0..Defs.MaxSignal into the wire in front. Out is worked out each tick and arrives one tick
 // later (World.StepSignals), so loops can't hang and build order doesn't matter.
@@ -545,7 +547,7 @@ public sealed class Delay : SignalSource
 
     public override int Read(World w) // called exactly once per tick
     {
-        _line.Enqueue(w.SignalAt(Back));
+        _line.Enqueue(w.SignalAt(Back, Back - Pos));
         return _line.Count < Defs.DelayTicks ? 0 : _line.Dequeue();
     }
 
@@ -624,16 +626,19 @@ public sealed class HubSensor : SignalSource
     public override void Load(EntityData d) { base.Load(d); Config = d.A; }
 }
 
-// NOT reads the wire behind. The others read both sides: AND the weaker, OR the stronger,
-// XOR the one signal if the other side has none. A latch is set from behind and reset from either side (reset wins);
+// NOT and the repeater read the wire behind (the repeater sends 15 for any signal). The others read both sides:
+// AND the weaker, OR the stronger, XOR the one signal if the other side has none. A latch is set from behind and reset from either side (reset wins);
 // with neither it keeps what it sends, which every source saves.
 public sealed class Gate : SignalSource
 {
     public override int Read(World w)
     {
-        if (Type == "not_gate") return w.SignalAt(Back) == 0 ? Defs.MaxSignal : 0;
-        int a = w.SignalAt(Pos + Dirs[(Rot + 1) % 4]), b = w.SignalAt(Pos + Dirs[(Rot + 3) % 4]);
-        if (Type == "latch") return a > 0 || b > 0 ? 0 : w.SignalAt(Back) > 0 ? Defs.MaxSignal : Out;
+        int back = w.SignalAt(Back, Back - Pos);
+        if (Type == "not_gate") return back == 0 ? Defs.MaxSignal : 0;
+        if (Type == "repeater") return back > 0 ? Defs.MaxSignal : 0;
+        Vector2I l = Dirs[(Rot + 1) % 4], r = Dirs[(Rot + 3) % 4];
+        int a = w.SignalAt(Pos + l, l), b = w.SignalAt(Pos + r, r);
+        if (Type == "latch") return a > 0 || b > 0 ? 0 : back > 0 ? Defs.MaxSignal : Out;
         return Type == "and_gate" ? Math.Min(a, b) : Type == "xor_gate" && a > 0 && b > 0 ? 0 : Math.Max(a, b);
     }
 }

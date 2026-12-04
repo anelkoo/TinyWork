@@ -159,9 +159,10 @@ public static class Sprites
         Icons["outpost"] = PaintOutpost().Tex();
         Icons["tank"] = PaintTank().Tex();
         Icons["signal_wire"] = PaintSignalWire().Tex();
+        Icons["wire_crossing"] = PaintWireCrossing().Tex();
         Icons["item_sensor"] = PaintSensor().Tex();
         foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010"), ("xor_gate", "101,101,010,101,101"),
-            ("level_sensor", "101,001,010,100,101"), ("hub_sensor", "010,111,101,101,111"), ("delay", "111,101,010,101,111"), ("latch", "100,100,100,100,111") }) // ! A O X, an hourglass, L
+            ("level_sensor", "101,001,010,100,101"), ("hub_sensor", "010,111,101,101,111"), ("delay", "111,101,010,101,111"), ("latch", "100,100,100,100,111"), ("repeater", "110,101,110,101,101") }) // ! A O X, an hourglass, L, R
         {
             GateFaces[type] = PaintGate(letter, false).Tex();
             Icons[type] = PaintGate(letter, true).Tex();
@@ -255,6 +256,16 @@ public static class Sprites
         var c = new Canvas(T, T);
         c.R(0, 6, T, 4, Ink); c.R(0, 7, T, 2, new Color("ff5a4a"));
         c.Box(5, 5, 6, 6, new Color("a83038"), Ink);
+        return c;
+    }
+
+    // The up-down wire bridges over the left-right one, with a dark gap on both sides.
+    static Canvas PaintWireCrossing()
+    {
+        var c = new Canvas(T, T);
+        var red = new Color("ff5a4a");
+        c.R(0, 6, T, 4, Ink); c.R(0, 7, T, 2, red);
+        c.R(5, 0, 6, T, Ink); c.R(7, 0, 2, T, red);
         return c;
     }
 
