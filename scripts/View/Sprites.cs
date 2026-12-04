@@ -160,9 +160,10 @@ public static class Sprites
         Icons["tank"] = PaintTank().Tex();
         Icons["signal_wire"] = PaintSignalWire().Tex();
         Icons["wire_crossing"] = PaintWireCrossing().Tex();
+        Icons["signal_block"] = PaintSignalBlock().Tex();
         Icons["item_sensor"] = PaintSensor().Tex();
         foreach (var (type, letter) in new[] { ("not_gate", "010,010,010,000,010"), ("and_gate", "010,101,111,101,101"), ("or_gate", "010,101,101,101,010"), ("xor_gate", "101,101,010,101,101"),
-            ("level_sensor", "101,001,010,100,101"), ("hub_sensor", "010,111,101,101,111"), ("delay", "111,101,010,101,111"), ("latch", "100,100,100,100,111"), ("repeater", "110,101,110,101,101") }) // ! A O X, an hourglass, L, R
+            ("level_sensor", "101,001,010,100,101"), ("hub_sensor", "010,111,101,101,111"), ("delay", "111,101,010,101,111"), ("latch", "100,100,100,100,111"), ("repeater", "110,101,110,101,101"), ("comparator", "011,100,100,100,011"), ("observer", "000,111,101,111,000") }) // ! A O X, an hourglass, L, R, C, an eye
         {
             GateFaces[type] = PaintGate(letter, false).Tex();
             Icons[type] = PaintGate(letter, true).Tex();
@@ -266,6 +267,16 @@ public static class Sprites
         var red = new Color("ff5a4a");
         c.R(0, 6, T, 4, Ink); c.R(0, 7, T, 2, red);
         c.R(5, 0, 6, T, Ink); c.R(7, 0, 2, T, red);
+        return c;
+    }
+
+    // A solid red block with a lit core.
+    static Canvas PaintSignalBlock()
+    {
+        var c = new Canvas(T, T);
+        c.Box(1, 1, 14, 14, new Color("a83038"), Ink);
+        c.Box(4, 4, 8, 8, new Color("ff5a4a"), Ink);
+        c.R(6, 6, 4, 4, Glow);
         return c;
     }
 

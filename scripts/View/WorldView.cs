@@ -592,8 +592,11 @@ public sealed partial class WorldView : Node2D
                     }
                     else Sprite(Sprites.Icons[e.Type], c, Angle(e.Rot), sq);
                     if (src is Switch sw) DrawSwitch(sw, c);
+                    if (src is Repeater rp) // one pip per delay step, along the bottom edge
+                        for (int i = 0; i < rp.Delay; i++) DrawRect(new Rect2(c + new Vector2(-5 + 3 * i, 5), new Vector2(2, 2)), rp.Locked(W) ? Sprites.Ink : Sprites.Glow);
+                    if (src is Comparator { Subtract: true }) DrawRect(new Rect2(c + new Vector2(4, -6), new Vector2(2, 2)), Sprites.Glow);
                     if (src is HubSensor { Item: { } watched }) DrawTextureRect(Sprites.Items[watched], new Rect2(c - Vector2.One * 4, Vector2.One * 8), false);
-                    DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
+                    if (src is not SignalBlock) DrawRect(new Rect2((c + (Vector2)e.Dir * 6 - Vector2.One).Round(), new Vector2(2, 2)), SignalColor(src.Out)); // the output lamp
                     break;
                 case Splitter sp:
                     Sprite(Sprites.BeltFrames["belt"][W.SwitchedOff(sp) ? 0 : frame], c, Angle(sp.Rot), Vector2.One);
@@ -1010,7 +1013,7 @@ public sealed partial class WorldView : Node2D
         }
     }
 
-    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "repeater" or "lever" or "button";
+    static bool Turns(string type) => Defs.IsBelt(type) || Defs.BaseOf(type) is "inserter" or "splitter" or "tunnel" or "pipe_tunnel" or "pump" or "refinery" or "source" or "item_sensor" or "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "level_sensor" or "hub_sensor" or "delay" or "latch" or "repeater" or "comparator" or "observer" or "lever" or "button";
 
     // A hat on top of the Hub, if one is worn. at = the middle of the Hub's top edge.
     void DrawHat(Vector2 at)

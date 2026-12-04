@@ -115,9 +115,17 @@ public sealed partial class Hud
                 if (hs.Item != null) lines.Add($"Storage has {W.Storage.GetValueOrDefault(hs.Item)}, sends {hs.Out}");
                 if (W.At(hs.Front) is not SignalWire) lines.Add("No wire in front");
                 break;
+            case Repeater rp:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add($"Delay {rp.Delay}, sends {rp.Out}" + (rp.Locked(W) ? ", locked" : ""));
+                break;
+            case Comparator cmp:
+                lines.Add(Defs.SignalInfo[e.Type]);
+                lines.Add($"{(cmp.Subtract ? "Subtracts" : "Compares")}: behind {cmp.Rear(W)}, sends {cmp.Out}");
+                break;
             case SignalSource sig:
                 lines.Add(Defs.SignalInfo[e.Type]);
-                lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire ? "" : ": no wire in front"));
+                lines.Add($"Sends {sig.Out}" + (W.At(sig.Front) is SignalWire || sig is SignalBlock ? "" : ": no wire in front"));
                 break;
             case Miner m:
                 var under = W.OreAt(m.Pos);

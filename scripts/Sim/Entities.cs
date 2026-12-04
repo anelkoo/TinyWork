@@ -48,7 +48,11 @@ public abstract class Entity
         "signal_wire" => new SignalWire(),
         "wire_crossing" => new WireCrossing(),
         "item_sensor" => new ItemSensor(),
-        "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" or "repeater" => new Gate(),
+        "not_gate" or "and_gate" or "or_gate" or "xor_gate" or "latch" => new Gate(),
+        "repeater" => new Repeater(),
+        "comparator" => new Comparator(),
+        "observer" => new Observer(),
+        "signal_block" => new SignalBlock(),
         "delay" => new Delay(),
         "level_sensor" => new LevelSensor(),
         "hub_sensor" => new HubSensor(),
@@ -584,12 +588,15 @@ public sealed class LevelSensor : SignalSource
     public int Level = 100;
 
     // 0..1, or null if there is nothing it can measure behind it.
-    public float? Measure(World w) => w.At(Back) switch
+    public float? Measure(World w) => Fill(w, Back, Pos);
+
+    // How full the building at t is, seen from the tile next to it; null if it holds nothing measurable.
+    public static float? Fill(World w, Vector2I t, Vector2I from) => w.At(t) switch
     {
         // With a limit it refuses items long before Cap, so the fullest item counts too.
         Chest c => Math.Min(1, Math.Max(c.Count / (float)Chest.Cap, c.Limit > 0 ? c.Inv.Values.DefaultIfEmpty().Max() / (float)c.Limit : 0)),
         // Pumps creep up on the cap in fractions, so half a unit short counts as full.
-        Pipe when w.FluidNetAt(Back, Pos) is { Cap: > 0 } n => n.Amount >= n.Cap - 0.5f ? 1 : n.Amount / n.Cap,
+        Pipe when w.FluidNetAt(t, from) is { Cap: > 0 } n => n.Amount >= n.Cap - 0.5f ? 1 : n.Amount / n.Cap,
         Furnace f => Math.Min(1, f.OutN / (float)Furnace.Cap),
         Assembler a => a.OutFill,
         Generator g => Math.Max(g.Fuel, g.Cans) / (float)Generator.FuelCap,
@@ -626,7 +633,7 @@ public sealed class HubSensor : SignalSource
     public override void Load(EntityData d) { base.Load(d); Config = d.A; }
 }
 
-// NOT and the repeater read the wire behind (the repeater sends 15 for any signal). The others read both sides:
+// NOT reads the wire behind. The others read both sides:
 // AND the weaker, OR the stronger, XOR the one signal if the other side has none. A latch is set from behind and reset from either side (reset wins);
 // with neither it keeps what it sends, which every source saves.
 public sealed class Gate : SignalSource
@@ -635,12 +642,90 @@ public sealed class Gate : SignalSource
     {
         int back = w.SignalAt(Back, Back - Pos);
         if (Type == "not_gate") return back == 0 ? Defs.MaxSignal : 0;
-        if (Type == "repeater") return back > 0 ? Defs.MaxSignal : 0;
         Vector2I l = Dirs[(Rot + 1) % 4], r = Dirs[(Rot + 3) % 4];
         int a = w.SignalAt(Pos + l, l), b = w.SignalAt(Pos + r, r);
         if (Type == "latch") return a > 0 || b > 0 ? 0 : back > 0 ? Defs.MaxSignal : Out;
         return Type == "and_gate" ? Math.Min(a, b) : Type == "xor_gate" && a > 0 && b > 0 ? 0 : Math.Max(a, b);
     }
+}
+
+// Sends 15 for any signal behind, Delay steps of 2 ticks later (click: 1 to 4). A repeater or comparator
+// sending into its side locks it: it keeps what it sends until unlocked.
+public sealed class Repeater : SignalSource
+{
+    public int Delay = 1;
+    readonly Queue<int> _line = new(); // oldest first
+    int Ticks => 2 * Delay;
+
+    public bool Locked(World w) => new[] { Dirs[(Rot + 1) % 4], Dirs[(Rot + 3) % 4] }
+        .Any(d => w.At(Pos + d) is Repeater or Comparator && w.At(Pos + d) is SignalSource { Out: > 0 } s && s.Front == Pos);
+
+    public override int Read(World w)
+    {
+        if (Locked(w)) { _line.Clear(); return Out; }
+        _line.Enqueue(w.SignalAt(Back, Back - Pos) > 0 ? Defs.MaxSignal : 0);
+        return _line.Count < Ticks ? Out : _line.Dequeue();
+    }
+
+    public void Cycle() { Delay = Delay % 4 + 1; _line.Clear(); }
+    public override string Config { get => Delay.ToString(); set { if (int.TryParse(value, out var n) && n is >= 1 and <= 4) Delay = n; } }
+    public override void Save(EntityData d) { base.Save(d); d.An = Delay; d.Ints = _line.ToList(); }
+
+    public override void Load(EntityData d)
+    {
+        base.Load(d);
+        Delay = Math.Clamp(d.An, 1, 4);
+        _line.Clear();
+        if (d.Ints != null) foreach (var v in d.Ints.Take(Ticks - 1)) _line.Enqueue(Math.Clamp(v, 0, Defs.MaxSignal));
+    }
+}
+
+// Reads the wire behind, or how full the building behind is (empty 0, else 1 to 15), against the stronger side.
+// Compare: passes the back on unless a side is stronger. Subtract (click): back minus side.
+public sealed class Comparator : SignalSource
+{
+    public bool Subtract;
+
+    public int Rear(World w) => w.At(Back) is SignalWire or SignalSource ? w.SignalAt(Back, Back - Pos)
+        : LevelSensor.Fill(w, Back, Pos) is > 0 and var f ? 1 + (int)(f * (Defs.MaxSignal - 1)) : 0;
+
+    public override int Read(World w)
+    {
+        Vector2I l = Dirs[(Rot + 1) % 4], r = Dirs[(Rot + 3) % 4];
+        int rear = Rear(w), side = Math.Max(w.SignalAt(Pos + l, l), w.SignalAt(Pos + r, r));
+        return Subtract ? Math.Max(rear - side, 0) : rear >= side ? rear : 0;
+    }
+
+    public override string Config { get => Subtract ? "subtract" : null; set => Subtract = value == "subtract"; }
+    public override void Save(EntityData d) { base.Save(d); d.An = Subtract ? 1 : 0; }
+    public override void Load(EntityData d) { base.Load(d); Subtract = d.An == 1; }
+}
+
+// Sends a 2-tick pulse whenever the building behind changes: placed, removed, turned, starts or stops,
+// gets or loses items or fluid, or its signal changes.
+public sealed class Observer : SignalSource
+{
+    int _last, _pulse;
+    bool _seen; // the first look only learns what is there
+
+    static int State(World w, Vector2I t, Vector2I from) => w.At(t) is not { } e ? 0 : HashCode.Combine(e.Type, e.Rot, e.Working, e.Config,
+        LevelSensor.Fill(w, t, from), e is Belt b ? b.Items.Count : 0, e is SignalSource s ? s.Out : w.SignalAt(t, t - from));
+
+    public override int Read(World w) // called exactly once per tick
+    {
+        int now = State(w, Back, Pos);
+        if (_seen && now != _last) _pulse = 2;
+        _last = now; _seen = true;
+        if (_pulse == 0) return 0;
+        _pulse--;
+        return Defs.MaxSignal;
+    }
+}
+
+// Always 15, into every wire around it, and counts as a signal for whatever reads its tile.
+public sealed class SignalBlock : SignalSource
+{
+    public override int Read(World w) => Defs.MaxSignal;
 }
 
 // Stores free power (solar, lightning) that its network does not use, and gives it back before generators burn fuel.

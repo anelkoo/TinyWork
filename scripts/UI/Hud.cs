@@ -510,6 +510,8 @@ public sealed partial class Hud : Control
         {
             case Hub: OpenHub(SellTab); break;
             case Switch sw: sw.Press(); break;
+            case Repeater rp: rp.Cycle(); break;
+            case Comparator cmp: cmp.Subtract = !cmp.Subtract; break;
             case LevelSensor ls: OpenLevelSensor(ls); break;
             case HubSensor hs: OpenHubSensor(hs); break;
             case Outpost o: OpenOutpost(o); break;

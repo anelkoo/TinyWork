@@ -529,9 +529,12 @@ public sealed class World
     static (SignalWire, bool) Line(SignalWire w, Vector2I d) => (w, w is WireCrossing && d.X == 0);
 
     // d is the direction from the reader into tile t. Without one a crossing gives its stronger line.
+    // Like redstone, a gate or sensor pointing right at the reader counts too, with no wire between.
     public int SignalAt(Vector2I t, Vector2I d = default)
     {
         EnsureSignals(); // so the view is right after a change made while paused
+        if (At(t) is SignalBlock) return Defs.MaxSignal;
+        if (At(t) is SignalSource src) return d != Vector2I.Zero && src.Front == t - d ? src.Out : 0; // a part facing straight into the reader
         if (At(t) is not SignalWire s) return 0;
         if (d == Vector2I.Zero && s is WireCrossing) return Math.Max(_level.GetValueOrDefault((s, false)), _level.GetValueOrDefault((s, true)));
         return _level.GetValueOrDefault(Line(s, d));
@@ -547,7 +550,7 @@ public sealed class World
         bool wired = false;
         foreach (var d in Entity.Dirs)
         {
-            if (At(e.Pos + d) is not SignalWire) continue;
+            if (At(e.Pos + d) is not (SignalWire or SignalBlock)) continue;
             if (SignalAt(e.Pos + d, d) > 0) return false;
             wired = true;
         }
@@ -560,7 +563,7 @@ public sealed class World
         _signalVersion = Version;
         _sources.Clear();
         _sources.AddRange(Entities.OfType<SignalSource>());
-        _anyWire = Entities.OfType<SignalWire>().Any();
+        _anyWire = Entities.Any(e => e is SignalWire or SignalBlock);
         FillSignals();
     }
 
@@ -576,7 +579,8 @@ public sealed class World
             (at[v] ??= new()).Add(k);
         }
         foreach (var s in _sources)
-            if (At(s.Front) is SignalWire f) Raise(Line(f, s.Front - s.Pos), Math.Clamp(s.Out, 0, Defs.MaxSignal));
+            foreach (var d in Entity.Dirs) // a signal block sends every way, the rest only forward
+                if ((s is SignalBlock || d == s.Dir) && At(s.Pos + d) is SignalWire f) Raise(Line(f, d), Math.Clamp(s.Out, 0, Defs.MaxSignal));
         for (int v = Defs.MaxSignal; v > 1; v--)
             foreach (var k in at[v] ?? new())
             {
@@ -592,7 +596,8 @@ public sealed class World
     {
         EnsureSignals();
         FillSignals();
-        foreach (var s in _sources) s.Out = s.Read(this);
+        var next = _sources.Select(s => s.Read(this)).ToList(); // all read last tick's outputs, whatever the build order
+        for (int i = 0; i < next.Count; i++) _sources[i].Out = next[i];
     }
 
     void StepPower()

@@ -77,6 +77,7 @@ public static class SelfTest
         Test("an inserter stops only when wired without a signal; a signal loop stays stable and survives a save", SignalSwitch);
         Test("a lever stays, a button lasts one second; both reach a lamp and survive a save", Switches);
         Test("a signal drops 1 per wire, a repeater restores it, a wire crossing keeps its two lines apart", SignalDecay);
+        Test("repeater delay and lock, comparator compare and subtract, observer pulses, signal block", SignalParts);
         Test("a wire without a signal stops belts, splitters, tunnels, miners, machines and pumps, losing nothing", SwitchOffMachines);
         Test("a delay passes a pulse on one second later, same length, also through a save", Delays);
         Test("a latch is set from behind, reset from a side, and keeps its state through a save", Latches);
@@ -1579,6 +1580,85 @@ public static class SelfTest
         h.Press(); v.Press();
         Run(c);
         Check(c.SignalAt(new(12, 11)) == 12 && c.SignalAt(new(14, 10)) == 0 && c.SignalAt(new(11, 10)) == 0, "up-down goes through without leaking left-right");
+    }
+
+    static void SignalParts()
+    {
+        // Repeater with delay 4: the wire after it turns on 8 ticks after the wire before it.
+        var w = Sandbox();
+        var lever = (Switch)w.Place("lever", new(10, 10), 0);
+        w.Place("signal_wire", new(11, 10), 0);
+        var rep = (Repeater)w.Place("repeater", new(12, 10), 0);
+        w.Place("signal_wire", new(13, 10), 0);
+        rep.Delay = 4;
+        w.Step(); w.Step();
+        lever.Press();
+        int tIn = -1, tOut = -1;
+        for (int i = 0; i < 40 && tOut < 0; i++)
+        {
+            w.Step();
+            if (tIn < 0 && w.SignalAt(new(11, 10)) > 0) tIn = i;
+            if (w.SignalAt(new(13, 10)) > 0) tOut = i;
+        }
+        Check(tOut - tIn == 8, $"a delay-4 repeater takes 8 ticks, took {tOut - tIn}");
+        // A lever into a repeater facing up into rep's side locks it on. No wire needed between parts.
+        var lockLever = (Switch)w.Place("lever", new(12, 12), 3);
+        w.Place("repeater", new(12, 11), 3);
+        lockLever.Press();
+        for (int i = 0; i < 6; i++) w.Step();
+        lever.Press(); // off, but rep is locked
+        for (int i = 0; i < 20; i++) w.Step();
+        Check(rep.Locked(w) && w.SignalAt(new(13, 10)) == 15, "a locked repeater keeps sending");
+        lockLever.Press();
+        for (int i = 0; i < 20; i++) w.Step();
+        Check(!rep.Locked(w) && w.SignalAt(new(13, 10)) == 0, "unlocked, it follows its input again");
+
+        // Comparator: a chest behind gives 1..15 by fill; a side signal beats it or is taken off it.
+        var c = Sandbox();
+        var chest = (Chest)c.Place("chest", new(10, 10), 0);
+        var cmp = (Comparator)c.Place("comparator", new(11, 10), 0);
+        c.Place("signal_wire", new(12, 10), 0);
+        void Run(World x) { for (int i = 0; i < 4; i++) x.Step(); }
+        Run(c);
+        Check(c.SignalAt(new(12, 10)) == 0, "an empty chest gives 0");
+        chest.Inv["gear"] = Chest.Cap / 2;
+        Run(c);
+        Check(c.SignalAt(new(12, 10)) == 8, $"a half-full chest gives 8, got {c.SignalAt(new(12, 10))}");
+        c.Place("signal_block", new(11, 7), 0);
+        c.Place("signal_wire", new(11, 8), 0);
+        c.Place("signal_wire", new(11, 9), 0); // 14 into the comparator's side
+        Run(c);
+        Check(c.SignalAt(new(12, 10)) == 0, "compare: a stronger side blocks it");
+        chest.Inv["gear"] = Chest.Cap;
+        Run(c);
+        Check(c.SignalAt(new(12, 10)) == 15, "compare: a full chest beats the side");
+        cmp.Subtract = true;
+        Run(c);
+        Check(c.SignalAt(new(12, 10)) == 1, "subtract: 15 minus 14");
+        var back = World.FromSave(Persist.Deserialize(Persist.Serialize(c.ToSave())));
+        Run(back);
+        Check(back.SignalAt(new(12, 10)) == 1, "a subtracting comparator survives a save");
+
+        // Observer: watches a chest, pulses for 2 ticks when it changes, not while it stays the same.
+        var o = Sandbox();
+        var box = (Chest)o.Place("chest", new(10, 10), 0);
+        o.Place("observer", new(11, 10), 0);
+        o.Place("signal_wire", new(12, 10), 0);
+        int on = 0;
+        for (int i = 0; i < 10; i++) { o.Step(); if (o.SignalAt(new(12, 10)) > 0) on++; }
+        Check(on == 0, "an unchanged chest: no pulse");
+        box.Inv["gear"] = 5;
+        for (int i = 0; i < 10; i++) { o.Step(); if (o.SignalAt(new(12, 10)) > 0) on++; }
+        Check(on == 2, $"one change: a 2-tick pulse, got {on}");
+
+        // A signal block feeds every wire around it, and a lamp right next to it.
+        var b = Sandbox();
+        b.Place("signal_block", new(10, 10), 0);
+        foreach (var d in Entity.Dirs) b.Place("signal_wire", new Vector2I(10, 10) + d, 0);
+        var lamp = b.Place("signal_lamp", new(11, 11), 0);
+        var beside = b.Place("signal_lamp", new(8, 10), 0); // next to the left wire only
+        b.Step(); b.Step();
+        Check(Entity.Dirs.All(d => b.SignalAt(new Vector2I(10, 10) + d) == 15) && b.SignalNear(lamp.Pos) == 15 && b.SignalNear(beside.Pos) == 15, "a signal block sends 15 every way");
     }
 
     static void Switches()

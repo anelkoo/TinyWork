@@ -78,7 +78,11 @@ While a window is open, **Esc** is the only game shortcut that works. **F7** and
 Optional, unlocked with milestone 3 (free in sandbox). All parts share one hotbar slot.
 
 - **Signal Wire:** only wires that touch are connected. Signals go from 0 to 15 and drop by 1 with every wire, so 15 wires after a source the signal is gone.
-- **Repeater** reads the wire behind and sends 15 forward if it carries any signal.
+- **Repeater** reads the wire behind and sends 15 forward if it carries any signal. Click it to set the delay from 1 to 4 (0.1 s each). A Repeater or Comparator pointing into its side locks it: it keeps sending what it sent.
+- **Comparator** reads the wire behind it, or how full the building behind it is (empty 0, full 15). It sends that on unless a side signal is stronger. Click it to subtract the side signal instead.
+- **Observer** sends a short pulse when the building behind it changes: placed, removed, turned, starting or stopping, items or fluid in or out.
+- **Signal Block** always sends 15 into every wire around it.
+- Parts pointing straight into another part pass their signal on without a wire between them.
 - **Wire Crossing:** the left-right wire and the up-down wire pass through without touching. Drag a wire straight across another wire line and the crossing is placed for you, like with belts.
 - **Sources** send into the wire in front of them (the red arrow): Lever, Button, Item Sensor, Fill Sensor, Hub Sensor and the gates.
 - **Item Sensor** reads the belt behind it. **Fill Sensor** reads the building behind it. **Hub Sensor** watches the storage and can stand anywhere.
