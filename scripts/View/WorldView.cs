@@ -67,21 +67,25 @@ public sealed partial class WorldView : Node2D
     // Every building in a fixed order; sandbox adds its tools at the end.
     public List<string> Hotbar() => Defs.HotbarOrder.Concat(W.Free ? Defs.SandboxOnly : Array.Empty<string>()).ToList();
 
-    // Copy and paste: Ctrl+C, then drag a box. The copy follows the mouse until Esc or right-click.
+    // Copy and paste: drag with the left mouse (nothing in hand) to mark an area, then Ctrl+C.
+    // The copy follows the mouse until Esc or right-click.
     public List<BpPart> Clip;   // the last copy (also what a blueprint loads into)
     public bool Pasting;        // Clip follows the mouse and a click places it
-    bool _boxing;               // waiting for (or dragging) the copy box
-    Vector2I? _boxStart;
+    Vector2I? _boxStart;        // left button held with nothing in hand
+    bool _boxDrag;              // ...and the mouse left that tile, so it marks instead of clicking
+    Rect2I? _marked;            // the marked area, kept until Esc, right-click or a new click
+
+    static Rect2I Box(Vector2I a, Vector2I b) => new(new Vector2I(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y)), (a - b).Abs() + Vector2I.One);
 
     public void StartPaste(List<BpPart> parts)
     {
         Clip = parts;
         Pasting = parts is { Count: > 0 };
-        _boxing = false;
+        _marked = null;
         Selected = null;
     }
 
-    public void StopClip() { Pasting = _boxing = false; _boxStart = null; }
+    public void StopClip() { Pasting = false; _boxStart = null; _marked = null; }
 
     public Action<Entity> Inspect; // clicked a building with nothing selected
     public Action<GameEvent> OnEvent; // every world event, as the view drains them
@@ -142,7 +146,7 @@ public sealed partial class WorldView : Node2D
                 Sfx.Play("click");
                 return true;
             case Key.Period when W.Paused: W.StepOnce = true; return true;
-            case Key.Escape when Pasting || _boxing: StopClip(); return true;
+            case Key.Escape when Pasting || _marked != null: StopClip(); return true;
             case Key.V:
                 Underground = !Underground;
                 Toast?.Invoke(Underground ? "Underground view: belts and pipes below the surface" : "Surface view");
@@ -160,15 +164,19 @@ public sealed partial class WorldView : Node2D
         {
             case Key.Z when !shift: Undid(W.Undo(), "undo"); return true;
             case Key.Z or Key.Y: Undid(W.Redo(), "redo"); return true;
-            case Key.C:
-                Selected = null;
+            case Key.C when _marked is { } area:
+                var parts = W.Copy(area);
                 StopClip();
-                _boxing = true;
-                Toast?.Invoke("Drag a box over what you want to copy");
-                Sfx.Play("click");
+                if (parts.Count == 0) { Toast?.Invoke("Nothing to copy there"); Sfx.Play("error"); return true; }
+                StartPaste(parts);
+                Toast?.Invoke($"Copied {parts.Count} building{(parts.Count == 1 ? "" : "s")}. Click to paste, R turns it, Esc stops");
+                Sfx.Play("open");
+                return true;
+            case Key.C:
+                Toast?.Invoke("Mark an area first: drag with the left mouse, then Ctrl+C");
                 return true;
             case Key.V when Clip is { Count: > 0 }: StartPaste(Clip); Sfx.Play("click"); return true;
-            case Key.V: Toast?.Invoke("Nothing copied yet: Ctrl+C, then drag a box"); return true;
+            case Key.V: Toast?.Invoke("Nothing copied yet: drag with the left mouse, then Ctrl+C"); return true;
         }
         return false;
     }
@@ -188,21 +196,12 @@ public sealed partial class WorldView : Node2D
                 _hover = EventTile(mm);
                 if (_painting && _hover != _lastPaint) PaintTo(_hover);
                 if (_erasing) W.Remove(_hover);
+                if (_boxStart is { } held && _hover != held) _boxDrag = true;
                 break;
             case InputEventMouseButton mb:
                 _hover = EventTile(mb);
                 switch (mb.ButtonIndex)
                 {
-                    case MouseButton.Left when mb.Pressed && _boxing: _boxStart = _hover; break;
-                    case MouseButton.Left when _boxing && _boxStart is { } from:
-                        var area = new Rect2I(new Vector2I(Math.Min(from.X, _hover.X), Math.Min(from.Y, _hover.Y)), (from - _hover).Abs() + Vector2I.One);
-                        var parts = W.Copy(area);
-                        StopClip();
-                        if (parts.Count == 0) { Toast?.Invoke("Nothing to copy there"); Sfx.Play("error"); break; }
-                        StartPaste(parts);
-                        Toast?.Invoke($"Copied {parts.Count} building{(parts.Count == 1 ? "" : "s")}. Click to paste, R turns it, Esc stops");
-                        Sfx.Play("open");
-                        break;
                     case MouseButton.Left when mb.Pressed && Pasting:
                         W.BeginAction();
                         int failed = W.Paste(Clip, _hover);
@@ -210,12 +209,18 @@ public sealed partial class WorldView : Node2D
                         if (failed > 0) { Toast?.Invoke($"{failed} of {Clip.Count} didn't fit: the tile is taken or materials ran out"); Sfx.Play("error"); }
                         break;
                     case MouseButton.Left when mb.Pressed:
+                        _marked = null;
                         if (Selected != null) { W.BeginAction(); _painting = true; _lastBelt = null; _lastPaint = _hover; PlaceOne(_hover, true); }
-                        else if (W.At(_hover) is { } clicked) { Inspect?.Invoke(clicked); Sfx.Play("open"); }
-                        else W.HandMine(_hover);
+                        else { _boxStart = _hover; _boxDrag = false; } // a click or a marking drag: the release decides
+                        break;
+                    case MouseButton.Left when _boxStart is { } from:
+                        _boxStart = null;
+                        if (_boxDrag) { _marked = Box(from, _hover); Sfx.Play("click"); }
+                        else if (W.At(from) is { } clicked) { Inspect?.Invoke(clicked); Sfx.Play("open"); }
+                        else W.HandMine(from);
                         break;
                     case MouseButton.Left: _painting = false; W.EndAction(); break;
-                    case MouseButton.Right when mb.Pressed && (Pasting || _boxing): StopClip(); break;
+                    case MouseButton.Right when mb.Pressed && (Pasting || _marked != null || _boxStart != null): StopClip(); break;
                     case MouseButton.Right when mb.Pressed:
                         W.BeginAction();
                         if (!W.Remove(_hover) && Selected != null) Selected = null;
@@ -316,12 +321,13 @@ public sealed partial class WorldView : Node2D
         Cam.Position = J("screen") ? Cam.Position.Lerp(_camTarget, 1 - Mathf.Exp(-20 * _dt)) : _camTarget;
         Cam.Offset = _juice.ShakeOffset;
 
-        if (_painting || _erasing) // the camera moved under a still mouse: keep placing or erasing
+        if (_painting || _erasing || _boxStart != null) // the camera moved under a still mouse: keep placing, erasing or marking
         {
             var tile = (Vector2I)(GetGlobalMousePosition() / T).Floor();
             if (tile != _hover)
             {
                 _hover = tile;
+                if (_boxStart != null) _boxDrag = true;
                 if (_painting) PaintTo(tile);
                 if (_erasing) W.Remove(tile);
             }
@@ -1058,13 +1064,12 @@ public sealed partial class WorldView : Node2D
     void DrawCursor()
     {
         var c = Center(_hover);
-        if (_boxing) // the copy box, or a hint of it before the drag starts
+        if ((_boxDrag && _boxStart is { } held ? Box(held, _hover) : _marked) is { } marked) // the marked area, or the one being dragged
         {
-            var a = _boxStart ?? _hover;
-            var box = new Rect2(new Vector2(Math.Min(a.X, _hover.X), Math.Min(a.Y, _hover.Y)) * T, ((Vector2)(a - _hover).Abs() + Vector2.One) * T);
+            var box = new Rect2((Vector2)marked.Position * T, (Vector2)marked.Size * T);
             DrawRect(box, Sprites.Glow with { A = 0.15f });
             DrawRect(box.Grow(-0.5f), Sprites.Glow with { A = 0.8f }, false, 1);
-            return;
+            if (_boxStart != null) return;
         }
         if (Pasting)
         {

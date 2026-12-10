@@ -4,6 +4,8 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- Copying: with nothing in your hand, drag with the left mouse to mark an area, then press Ctrl+C to copy it. Esc or right-click clears the mark. A plain click still opens a building or mines ore.
+
 ## v0.1.9 Beta (2026-12-08)
 
 - Logic: signals now fade like redstone. Each wire holds 1 less than the one before, so after 15 wires the signal is gone. A new Repeater sends 15 again for any signal behind it. Sensors and gates that send less than 15 now reach fewer wires.

@@ -70,6 +70,34 @@ public partial class Main
         Check(FindAll<AudioStreamPlayer>(_sfx).Any(p => p.Playing && p.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward }), "the music loop plays");
         await Wait(2.5);
         Shot("02_game");
+        // Dragging with the left mouse and nothing in hand marks an area; Ctrl+C then copies it.
+        Vector2 ScreenOf(Vector2I t) => _view.GetCanvasTransform() * ((t + new Vector2(0.5f, 0.5f)) * 16);
+        void Mouse(Vector2 at, bool? down)
+        {
+            _view._UnhandledInput(down is { } d
+                ? new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = d, Position = at, GlobalPosition = at }
+                : new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
+        }
+        var mark = new Vector2I(-20, -20);
+        foreach (var (item, n) in Defs.Buildings["chest"].Cost) _world.AddStorage(item, n);
+        _world.Place("chest", mark, 0, force: true);
+        _view.Selected = null;
+        Mouse(ScreenOf(mark - Vector2I.One), true);
+        Mouse(ScreenOf(mark + Vector2I.One), null);
+        Mouse(ScreenOf(mark + Vector2I.One), false);
+        await Wait(0.1);
+        Check(_hud.HasPanel == false, "a marking drag doesn't open the chest it starts or ends near");
+        CtrlKey(Godot.Key.C);
+        await Wait(0.1);
+        Check(_view.Pasting && _view.Clip.Count == 1 && _view.Clip[0].Type == "chest", $"drag to mark, then Ctrl+C copies the chest ({_view.Clip?.Count} parts)");
+        _view.StopClip();
+        Mouse(ScreenOf(mark), true);
+        Mouse(ScreenOf(mark), false);
+        await Wait(0.2);
+        Check(_hud.HasPanel, "a plain click on the chest still opens it");
+        _hud.ClosePanel();
+        _world.Remove(mark);
+        await Wait(0.2);
         Check(_world.MilestoneIndex == 1, "milestone 1 reached from the prepared save");
         int expected = Defs.Buildings.Keys.Count(k => k != "hub" && System.Array.IndexOf(Defs.SandboxOnly, k) < 0 && (Defs.SlotOf(k)?[0] ?? k) == k); // a tier family and the signal parts share one slot; no Hub, no sandbox tools
         Check(_view.Hotbar().Count == expected, $"every building is on the hotbar ({_view.Hotbar().Count} of {expected} slots)");

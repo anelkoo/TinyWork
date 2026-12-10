@@ -30,7 +30,8 @@ F7 and F8 can be changed in Settings. On Windows and on Linux with X11 they work
 
 | Key | What it does |
 |---|---|
-| **Ctrl+C**, then drag a box | Copy everything in the box |
+| Drag with the left mouse (nothing in hand) | Mark an area |
+| **Ctrl+C** with an area marked | Copy everything in it |
 | **Ctrl+V** | Paste the last copy again |
 | **B** | Blueprints |
 | **Ctrl+Z** | Undo |

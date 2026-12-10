@@ -113,7 +113,7 @@ public sealed partial class Hud
             body.AddChild(Ui.MakeLabel($"Current copy: {clip.Count} building{(clip.Count == 1 ? "" : "s")}", 14, Ui.Muted));
             body.AddChild(Ui.Row(name, save));
         }
-        else body.AddChild(Ui.MakeLabel("Copy an area first: Ctrl+C, then drag a box over it.", 13, Ui.Muted));
+        else body.AddChild(Ui.MakeLabel("Copy an area first: drag with the left mouse over it, then Ctrl+C.", 13, Ui.Muted));
 
         if (all.Count == 0) body.AddChild(Ui.MakeLabel("No blueprints yet. They're shared by every save.", 13, Ui.Muted));
         Control Make(string key)
