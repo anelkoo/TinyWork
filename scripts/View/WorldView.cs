@@ -689,6 +689,10 @@ public sealed partial class WorldView : Node2D
                     DrawEyes(hc + new Vector2(0, p * 2));
                     DrawHat(hc + new Vector2(0, p * 2 - 24));
                     break;
+                case SupplyBox box:
+                    Sprite(Sprites.Icons["supply_box"], c, 0, sq);
+                    if (box.Item != null) DrawTexture(Sprites.Items[box.Item], (c - new Vector2(4, 3)).Round());
+                    break;
                 case ItemSource source:
                     Sprite(Sprites.Icons["source"], c, Angle(source.Rot), sq);
                     if (source.Item != null) DrawTexture(Sprites.Items[source.Item], (c - Vector2.One * 4).Round());

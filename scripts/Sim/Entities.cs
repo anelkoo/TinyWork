@@ -41,6 +41,7 @@ public abstract class Entity
         "furnace" => new Furnace(),
         "assembler" => new Assembler(),
         "chest" => new Chest(),
+        "supply_box" => new SupplyBox(),
         "inserter" => new Inserter(),
         "crossing" => new Crossing(),
         "generator" => new Generator(),
@@ -375,6 +376,37 @@ public sealed class Chest : Entity
     public override void Contents(List<string> into) { foreach (var (i, n) in Inv) for (int k = 0; k < n; k++) into.Add(i); }
     public override void Save(EntityData d) { d.Inv = new(Inv); d.An = Limit; }
     public override void Load(EntityData d) { if (d.Inv != null) foreach (var (i, n) in d.Inv) Inv[i] = n; Limit = Math.Clamp(d.An, 0, Cap); }
+}
+
+// Holds one of its picked item, taken from central storage, for an inserter to pick up.
+// Storage keeps its auto-sell reserve: the box only takes what is above it.
+public sealed class SupplyBox : Entity
+{
+    public string Item, Held;
+    bool _short; // storage had none to spare last tick
+
+    public override string Config { get => Item; set => Item = Defs.Items.TryGetValue(value ?? "", out var d) && !d.Fluid ? value : null; }
+
+    public override void Tick(World w)
+    {
+        if (Held != null && Held != Item) { w.AddStorage(Held, 1); Held = null; } // the pick changed: the old item goes back
+        _short = Item != null && Held == null && w.Storage.GetValueOrDefault(Item) <= w.Reserved(Item);
+        if (Item != null && Held == null && !_short) { w.AddStorage(Item, -1); Held = Item; }
+        Working = Held != null;
+    }
+
+    public override string TakeAny(Func<string, bool> ok)
+    {
+        if (Held == null || !ok(Held)) return null;
+        var i = Held;
+        Held = null;
+        return i;
+    }
+
+    public override string Status => Item == null ? "norecipe" : _short ? "starved" : null;
+    public override void Contents(List<string> into) { if (Held != null) into.Add(Held); }
+    public override void Save(EntityData d) { d.A = Item; d.B = Held; }
+    public override void Load(EntityData d) { Config = d.A; Held = d.B; }
 }
 
 // Takes from the tile behind, drops in front. Only picks up what the target can take (and the filter allows).

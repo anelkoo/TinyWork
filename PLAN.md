@@ -6,7 +6,7 @@ Reihenfolge = Vorschlag. Jeder Punkt endet spielbar, mit Self-Test, Changelog-Ei
 
 - **Markieren mit Linksklick:** Ohne Gebäude in der Hand mit gedrückter linker Maustaste ziehen markiert einen Bereich. Strg+C kopiert ihn. Ein einfacher Klick öffnet weiter Gebäude oder baut Erz von Hand ab. Esc oder Rechtsklick hebt die Markierung auf. Punkt 4 baut auf dieser Markierung auf.
 
-## 1. Entnahme-Kiste (ca. 1–2 h)
+## 1. Entnahme-Kiste (erledigt: "Supply Box")
 
 - Neues Gebäude `storage_box` (1x1, Meilenstein 2). Klick wählt ein Item, wie beim Inserter-Filter.
 - Sie füllt sich aus dem zentralen Lager bis zu einem Stapel (z. B. 50). Ein Inserter holt dort ab wie aus einer Kiste.

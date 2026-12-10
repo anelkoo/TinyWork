@@ -158,6 +158,7 @@ public static class Sprites
         Icons["lab"] = PaintLab().Tex();
         Icons["outpost"] = PaintOutpost().Tex();
         Icons["tank"] = PaintTank().Tex();
+        Icons["supply_box"] = PaintSupplyBox().Tex();
         Icons["signal_wire"] = PaintSignalWire().Tex();
         Icons["wire_crossing"] = PaintWireCrossing().Tex();
         Icons["signal_block"] = PaintSignalBlock().Tex();
@@ -473,6 +474,18 @@ public static class Sprites
         c.R(3, 7, 10, 1, wood.Darkened(0.3f));
         c.R(2, 3, 12, 4, Ink); c.R(3, 4, 10, 2, wood.Lightened(0.15f)); // lid
         c.R(7, 6, 2, 3, MetalDark); c.P(7, 7, Glow);                     // latch
+        return c;
+    }
+
+    // A metal crate in the Hub's colours with an open front where its item shows.
+    static Canvas PaintSupplyBox()
+    {
+        var c = new Canvas(T, T);
+        var steel = new Color("6f8fb0");
+        c.Box(1, 2, 14, 13, steel, Ink);
+        c.R(2, 3, 12, 2, steel.Lightened(0.25f));      // rim
+        c.R(3, 6, 10, 7, steel.Darkened(0.45f));       // the opening the item sits in
+        c.R(1, 2, 2, 2, Glow); c.R(13, 2, 2, 2, Glow); // corner studs
         return c;
     }
 

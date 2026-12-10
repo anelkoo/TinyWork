@@ -41,6 +41,7 @@ public static class SelfTest
         Test("a splitter filter sends one item to the sides; a chest limit caps each item; both survive a save", SorterAndLimit);
         Test("a tank adds room to its pipe network and keeps its fluid through a save", TankRoom);
         Test("an accumulator charges from spare solar, then powers machines on its own", Accumulators);
+        Test("a supply box hands its item out of storage down to the reserve, and keeps its pick through a save", SupplyBoxes);
         Test("copper melts and alloys with tin into bronze; steam and fuel power a generator", AlloysAndFuels);
         Test("items glide over belt edges without pausing", GlideAcrossEdges);
         Test("coin rush doubles sales, then wears off", CoinRush);
@@ -1218,6 +1219,32 @@ public static class SelfTest
         full.Stored = Defs.AccumulatorKJ;
         for (int i = 0; i < 100; i++) pw.Step();
         Check(pw.PowerBoost(m) > 1.9f && full.Stored < Defs.AccumulatorKJ - 300, $"accumulator should power the miner, boost {pw.PowerBoost(m)}, left {full.Stored}");
+    }
+
+    static void SupplyBoxes()
+    {
+        var w = Sandbox();
+        w.Storage["iron_plate"] = World.DefaultReserve + 10; // 10 to spare
+        var box = (SupplyBox)w.Place("supply_box", new(0, 0), 0);
+        w.Place("inserter", new(0, 1), 1); // from the box down into the chest
+        var chest = (Chest)w.Place("chest", new(0, 2), 0);
+        for (int i = 0; i < 100; i++) w.Step();
+        Check(chest.Count == 0 && w.Storage["iron_plate"] == World.DefaultReserve + 10, "a box without a pick takes nothing");
+        box.Config = "iron_plate";
+        for (int i = 0; i < 600; i++) w.Step();
+        Check(chest.Inv.GetValueOrDefault("iron_plate") == 10 && w.Storage["iron_plate"] == World.DefaultReserve, $"should hand out the 10 above the reserve, chest {chest.Count}, storage {w.Storage["iron_plate"]}");
+        Check(box.Status == "starved", "a box with nothing to spare shows it");
+        box.Config = "water";
+        Check(box.Item == null, "fluids can't be picked");
+        w.Remove(new(0, 1)); // no inserter, so the box keeps what it takes
+        box.Config = "gear";
+        w.Storage["gear"] = World.DefaultReserve + 1;
+        w.Step();
+        Check(box.Held == "gear" && w.Storage["gear"] == World.DefaultReserve, "the box holds one gear from storage");
+        var b = World.FromSave(Persist.Deserialize(Persist.Serialize(w.ToSave())));
+        Check(b.At(new(0, 0)) is SupplyBox { Item: "gear", Held: "gear" }, "the pick and the held gear survive a save");
+        w.Remove(new(0, 0));
+        Check(w.Storage["gear"] == World.DefaultReserve + 1, "removing the box puts its gear back");
     }
 
     static void AlloysAndFuels()

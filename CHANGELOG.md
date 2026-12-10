@@ -4,6 +4,7 @@ Everything that changed since the last release goes under "Unreleased". A new re
 
 ## Unreleased
 
+- New: Supply Box (milestone 2). Click it to pick an item. An inserter behind it takes that item straight out of central storage, so you can feed machines from storage without long belts. It only takes what is above the auto-sell reserve, so building materials stay safe.
 - Copying: with nothing in your hand, drag with the left mouse to mark an area, then press Ctrl+C to copy it. Esc or right-click clears the mark. A plain click still opens a building or mines ore.
 
 ## v0.1.9 Beta (2026-12-08)

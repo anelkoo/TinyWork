@@ -519,6 +519,7 @@ public sealed partial class Hud : Control
             case Inserter i: OpenFilterPicker(i); break;
             case Splitter sp: OpenSplitter(sp); break;
             case Chest c: OpenChest(c); break;
+            case SupplyBox sb: PickItem("Supply Box", "An inserter takes this item out of storage here. Storage keeps its auto-sell reserve.", sb.Item, false, id => sb.Item = id); break;
             case Lab: OpenLab(); break;
             case Pipe p: OpenPipe(p); break;
             case Pole or Generator or Solar or Accumulator: OpenPower(e); break;

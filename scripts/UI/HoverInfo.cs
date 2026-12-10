@@ -154,6 +154,10 @@ public sealed partial class Hud
                 lines.Add($"{c.Count}/{Chest.Cap} items" + (c.Limit > 0 ? $", at most {c.Limit} of each" : ""));
                 foreach (var (id, n) in c.Inv.OrderByDescending(x => x.Value).Take(3)) lines.Add($"{n} {N(id)}");
                 break;
+            case SupplyBox sb:
+                lines.Add(sb.Item == null ? "Click it to pick an item" : $"Hands out {N(sb.Item)} from storage, keeping {W.Reserved(sb.Item)} back");
+                if (sb.Status == "starved") lines.Add("Storage has none to spare");
+                break;
             case Pole p:
                 lines.Add($"Wires up to {W.WireRange(p.Type)} tiles, powers {Defs.PoleReachOf(p.Type) * 2 + 1}x{Defs.PoleReachOf(p.Type) * 2 + 1}");
                 if (W.NetOf(p) is { } net)
